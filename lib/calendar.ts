@@ -9,13 +9,13 @@ export type CalEvent = {
   end: number;
   title: string;
   attendee?: { name: string };
-  /** Why this host got the booking (for the demo log). */
-  routedBy?: "ready" | "round-robin" | "fallback";
-  /** Which Leaders Brands service the prospect is a fit for. */
-  service?: string;
-  /** Readiness score (0-18) and free-text vision, for the host's prep. */
+  /** Which route put the prospect on this host's calendar. */
+  routedBy?: "alinka" | "setter";
+  /** Intake score (0-12). */
   score?: number;
+  /** The internal output block from the intake (never shown to the prospect). */
   notes?: string;
+  createdAt?: number;
 };
 
 /**
@@ -54,7 +54,7 @@ export const sandboxCalendar: CalendarProvider = {
   },
   async createEvent(e) {
     const s = store();
-    const ev = { ...e, id: `evt_${s.seq++}` };
+    const ev = { ...e, id: `evt_${s.seq++}`, createdAt: Date.now() };
     s.events.push(ev);
     console.log(`[sandbox-calendar] event for ${HOSTS[e.host].email}: ${e.title} @ ${new Date(e.start).toISOString()}`);
     return ev;

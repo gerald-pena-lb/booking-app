@@ -1,25 +1,12 @@
-/** SERVER ONLY. How answers are weighted. Never import this from a client component. */
-import type { ServiceId } from "./questions.ts";
-
-export const SCORES: Record<string, Record<string, number>> = {
-  stage: { idea: 1, draft: 2, stalled: 3, unhappy: 3 },
-  obstacle: { time: 3, how: 2, partner: 3, priority: 1 },
-  // Subtle budget signal #1: have they paid for help before?
-  tried: { nothing: 1, diy: 1, freelance: 2, pro: 3 },
-  cost: { revenue: 3, credibility: 3, story: 2, little: 0 },
-  timeline: { now: 3, soon: 2, year: 1, explore: 0 },
-  // Subtle budget signal #2: how do they make investment decisions?
-  decision: { fast: 3, team: 2, shop: 1, lean: 0 },
+/** SERVER ONLY. Point values from the intake spec (max 12). Never import from a client component. */
+export const POINTS: Record<string, Record<string, number>> = {
+  q1: { a: 0, b: 1, c: 2, d: 2 },
+  // q2 is computed in routing.ts: specific/measurable own words = 2, general = 1, "not sure" = 0
+  q3: { a: 0, b: 1, c: 2 },
+  q4: { a: 2, b: 2, c: 1, d: 0 },
+  q5: { a: 2, b: 2, c: 0, d: 0 },
+  q6: { a: 0, b: 1, c: 2, d: 1 },
 };
-export const SCORED_IDS = Object.keys(SCORES);
-export const BUDGET_IDS = ["tried", "decision"] as const;
-
-/** Ready = finished all questions AND clears all three bars. */
-export const THRESHOLDS = { total: 12, budget: 4, timeline: 1 };
-
-export const GOAL_TO_SERVICE: Record<string, ServiceId> = {
-  book: "book",
-  ghost: "book",
-  brand: "brand",
-  writing: "brand",
-};
+export const MAX_SCORE = 12;
+/** Direct-to-Alinka bar. All of these must hold, otherwise setter. */
+export const ALINKA_MIN_SCORE = 9;
