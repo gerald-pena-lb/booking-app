@@ -131,8 +131,8 @@ export default function BookingFlow() {
 
       {step === "done" && result && slot && (
         <>
-          <h1 className="ok">You&apos;re booked ✓</h1>
-          <p>{first} {last}, you&apos;re meeting <b>{result.host}</b> on {fmtFull(slot)}.</p>
+          <h1 className="ok">Thank you {first}.</h1>
+          <p>Your meeting with <b>{result.host}</b> is on <b>{fmtFull(slot)}</b>.</p>
           <p>Based on what you shared, we&apos;ll explore <b>{result.service.name}</b>. <span className="muted">{result.service.blurb}</span></p>
           <p className="muted">An invite is on its way. The event was added to {result.hostEmail}&apos;s sandbox calendar.</p>
           <details>
