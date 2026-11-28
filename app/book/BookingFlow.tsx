@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { parseName } from "@/lib/names";
 import { CHOICE_QUESTIONS, VISION_MAX, VISION_PROMPT } from "@/lib/questions";
 
 type Result = { host: string; hostEmail: string; service: { name: string; blurb: string }; log: string[] };
@@ -11,9 +12,11 @@ const TOTAL = CHOICE_QUESTIONS.length + 1; // + the open "vision" question
 
 export default function BookingFlow() {
   const sp = useSearchParams();
-  const first = sp.get("first_name") ?? "";
-  const last = sp.get("last_name") ?? "";
-  const hasName = first.trim() && last.trim();
+  const fromUrl = parseName((k) => sp.get(k));
+  const [typed, setTyped] = useState({ first: "", last: "" });
+  const first = fromUrl.first || typed.first;
+  const last = fromUrl.last || typed.last;
+  const hasName = first.trim() && (last.trim() || fromUrl.first);
 
   const [step, setStep] = useState<"calendar" | "questions" | "done">("calendar");
   const [slots, setSlots] = useState<string[] | null>(null);
@@ -46,11 +49,17 @@ export default function BookingFlow() {
   }
 
   if (!hasName) {
+    // No usable name in the URL: ask for it right here instead of dead-ending.
     return (
-      <div className="card">
-        <h1>Almost there</h1>
-        <p className="muted">We need your name first. <a href="/">Start here</a>.</p>
-      </div>
+      <form className="card" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setTyped({ first: String(d.get("f")).trim(), last: String(d.get("l")).trim() }); }}>
+        <h1>Before we start</h1>
+        <p className="muted">Tell us who you are, then pick a time.</p>
+        <label htmlFor="f">First name</label>
+        <input id="f" name="f" type="text" required autoComplete="given-name" />
+        <label htmlFor="l">Last name</label>
+        <input id="l" name="l" type="text" required autoComplete="family-name" />
+        <div className="row"><button className="primary">Continue</button></div>
+      </form>
     );
   }
 

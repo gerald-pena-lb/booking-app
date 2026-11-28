@@ -1,21 +1,30 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { parseName } from "@/lib/names";
 
-/** Step 0: the intake form. Submitting redirects to the booking link with name query params. */
-export default function Home() {
+/** Step 0: intake form. If a name already arrives in the URL (e.g. from Calendly), skip straight to /book. */
+function Intake() {
   const router = useRouter();
+  const sp = useSearchParams();
+  const incoming = parseName((k) => sp.get(k));
+  const forwarding = Boolean(incoming.first);
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const ok = first.trim() && last.trim();
+
+  useEffect(() => {
+    if (incoming.first) router.replace(`/book?${new URLSearchParams({ first_name: incoming.first, last_name: incoming.last })}`);
+  }, [incoming.first, incoming.last, router]);
+
+  if (forwarding) return <div className="card">One moment…</div>;
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault();
         if (!ok) return;
-        const q = new URLSearchParams({ first_name: first.trim(), last_name: last.trim() });
-        router.push(`/book?${q}`);
+        router.push(`/book?${new URLSearchParams({ first_name: first.trim(), last_name: last.trim() })}`);
       }}
     >
       <h1>Book a call</h1>
@@ -25,9 +34,10 @@ export default function Home() {
       <label htmlFor="l">Last name</label>
       <input id="l" type="text" value={last} onChange={(e) => setLast(e.target.value)} autoComplete="family-name" />
       <div className="row"><button className="primary" disabled={!ok}>Continue</button></div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
-        Direct link format: <code>/book?first_name=Ada&amp;last_name=Lovelace</code> (skips this form)
-      </p>
     </form>
   );
+}
+
+export default function Home() {
+  return <Suspense fallback={<div className="card">Loading…</div>}><Intake /></Suspense>;
 }
