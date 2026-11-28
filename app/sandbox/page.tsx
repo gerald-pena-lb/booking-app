@@ -17,7 +17,7 @@ export default async function Sandbox() {
             <h2>{HOSTS[h].name} <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>{HOSTS[h].email}</span></h2>
             {mine.length === 0 ? <p className="muted">No bookings yet.</p> : (
               <table><tbody>
-                {mine.map((e) => <tr key={e.id}><td>{fmt(e.start)}</td><td>{e.title}</td><td className="muted">{e.routedBy}</td></tr>)}
+                {mine.map((e) => <tr key={e.id}><td>{fmt(e.start)}</td><td>{e.title}</td><td className="muted">{e.routedBy}{e.score !== undefined ? ` · score ${e.score}` : ""}{e.notes ? ` · "${e.notes}"` : ""}</td></tr>)}
               </tbody></table>
             )}
           </section>

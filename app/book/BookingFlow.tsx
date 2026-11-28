@@ -1,24 +1,27 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { QUESTIONS, type Answer, type Answers } from "@/lib/config";
+import { CHOICE_QUESTIONS, VISION_MAX, VISION_PROMPT } from "@/lib/questions";
 
-type Result = { host: string; hostEmail: string; log: string[]; event: { start: number } };
+type Result = { host: string; hostEmail: string; service: { name: string; blurb: string }; log: string[] };
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA"); // YYYY-MM-DD in viewer's tz
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const fmtFull = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "full", timeStyle: "short" });
+const TOTAL = CHOICE_QUESTIONS.length + 1; // + the open "vision" question
 
 export default function BookingFlow() {
   const sp = useSearchParams();
-  const [first, setFirst] = useState(sp.get("first_name") ?? "");
-  const [last, setLast] = useState(sp.get("last_name") ?? "");
+  const first = sp.get("first_name") ?? "";
+  const last = sp.get("last_name") ?? "";
   const hasName = first.trim() && last.trim();
 
   const [step, setStep] = useState<"calendar" | "questions" | "done">("calendar");
   const [slots, setSlots] = useState<string[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Answers>({});
+  const [qi, setQi] = useState(0); // question index; CHOICE_QUESTIONS.length = vision
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [vision, setVision] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -30,11 +33,11 @@ export default function BookingFlow() {
   const days = useMemo(() => [...new Set((slots ?? []).map(dayKey))], [slots]);
   const daySlots = (slots ?? []).filter((s) => dayKey(s) === day);
 
-  async function book() {
+  async function book(a = answers) {
     setBusy(true); setError(null);
     const res = await fetch("/api/book", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ firstName: first, lastName: last, slot, answers }),
+      body: JSON.stringify({ firstName: first, lastName: last, slot, answers: a, vision }),
     });
     const data = await res.json();
     setBusy(false);
@@ -51,11 +54,15 @@ export default function BookingFlow() {
     );
   }
 
+  const q = CHOICE_QUESTIONS[qi]; // undefined on the vision step
+  const prev = qi > 0 ? CHOICE_QUESTIONS[qi - 1] : null;
+  const echo = prev ? prev.options.find((o) => o.id === answers[prev.id])?.echo : "";
+
   return (
     <div className="card">
       <div className="steps">
         <span>{step === "calendar" ? <b>1 Pick a time</b> : "1 Pick a time"}</span>›
-        <span>{step === "questions" ? <b>2 Questions</b> : "2 Questions"}</span>›
+        <span>{step === "questions" ? <b>2 Get to know you</b> : "2 Get to know you"}</span>›
         <span>{step === "done" ? <b>3 Confirmed</b> : "3 Confirmed"}</span>
       </div>
 
@@ -87,24 +94,37 @@ export default function BookingFlow() {
 
       {step === "questions" && slot && (
         <>
-          <h1>A few quick questions</h1>
-          <p className="muted">{fmtFull(slot)} · all optional</p>
-          {QUESTIONS.map((q) => (
-            <div className="q" key={q.id}>
-              <span>{q.label}</span>
-              <span className="yn">
-                {(["y", "n"] as Answer[]).map((v) => (
-                  <button key={v} className={answers[q.id] === v ? "on" : ""} aria-pressed={answers[q.id] === v}
-                    onClick={() => setAnswers((a) => (a[q.id] === v ? { ...a, [q.id]: undefined } : { ...a, [q.id]: v }))}>
-                    {v.toUpperCase()}
+          <div className="bar"><div style={{ width: `${((qi + 1) / TOTAL) * 100}%` }} /></div>
+          <p className="muted" style={{ fontSize: 13, margin: "8px 0 0" }}>
+            {q ? q.stage : "One last thing"} · {qi + 1} of {TOTAL}
+          </p>
+          {echo && <p className="echo">{echo}</p>}
+
+          {q ? (
+            <>
+              <h1>{q.prompt.replace("{first}", first)}</h1>
+              {q.hint && <p className="muted">{q.hint}</p>}
+              <div className="opts">
+                {q.options.map((o) => (
+                  <button key={o.id} className={`opt ${answers[q.id] === o.id ? "on" : ""}`}
+                    onClick={() => { setAnswers((a) => ({ ...a, [q.id]: o.id })); setQi(qi + 1); }}>
+                    {o.label}
                   </button>
                 ))}
-              </span>
-            </div>
-          ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>{VISION_PROMPT}</h1>
+              <textarea value={vision} maxLength={VISION_MAX} rows={4} placeholder="In your own words (optional)" onChange={(e) => setVision(e.target.value)} />
+            </>
+          )}
+
           <div className="row">
-            <button onClick={() => setStep("calendar")}>Back</button>
-            <button className="primary" disabled={busy} onClick={book}>{busy ? "Booking…" : "Confirm booking"}</button>
+            <button onClick={() => (qi === 0 ? setStep("calendar") : setQi(qi - 1))}>Back</button>
+            {!q && <button className="primary" disabled={busy} onClick={() => book()}>{busy ? "Booking…" : "Confirm booking"}</button>}
+            {q && answers[q.id] && <button onClick={() => setQi(qi + 1)}>Next</button>}
+            <button className="link" disabled={busy} onClick={() => book()}>Skip the rest and just book</button>
           </div>
         </>
       )}
@@ -113,9 +133,12 @@ export default function BookingFlow() {
         <>
           <h1 className="ok">You&apos;re booked ✓</h1>
           <p>{first} {last}, you&apos;re meeting <b>{result.host}</b> on {fmtFull(slot)}.</p>
-          <p className="muted">A calendar invite goes to {first}; the event was added to {result.hostEmail}&apos;s sandbox calendar.</p>
-          <h2>How routing decided (demo log)</h2>
-          <pre className="log">{result.log.join("\n")}</pre>
+          <p>Based on what you shared, we&apos;ll explore <b>{result.service.name}</b>. <span className="muted">{result.service.blurb}</span></p>
+          <p className="muted">An invite is on its way. The event was added to {result.hostEmail}&apos;s sandbox calendar.</p>
+          <details>
+            <summary>Presenter view (internal: hide when showing a prospect)</summary>
+            <pre className="log">{result.log.join("\n")}</pre>
+          </details>
           <div className="row"><a href="/sandbox">View sandbox calendars</a></div>
         </>
       )}

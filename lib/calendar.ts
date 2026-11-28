@@ -10,7 +10,12 @@ export type CalEvent = {
   title: string;
   attendee?: { name: string };
   /** Why this host got the booking (for the demo log). */
-  routedBy?: "all-yes" | "round-robin" | "fallback";
+  routedBy?: "ready" | "round-robin" | "fallback";
+  /** Which Leaders Brands service the prospect is a fit for. */
+  service?: string;
+  /** Readiness score (0-18) and free-text vision, for the host's prep. */
+  score?: number;
+  notes?: string;
 };
 
 /**
