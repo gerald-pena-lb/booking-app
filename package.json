@@ -6,9 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lib/routing.test.ts"
+    "test": "node --experimental-strip-types --test lib/routing.test.ts lib/chat.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

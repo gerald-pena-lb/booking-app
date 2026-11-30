@@ -5,9 +5,16 @@ Calendly-style booking link with routing. Next.js (App Router) on Vercel. Sandbo
 ## Flow
 1. Calendly redirects to `/` or `/book` with the prospect's name (`invitee_first_name`, `invitee_last_name`, `invitee_full_name`, `first_name`, `last_name`, `name`). The name is carried through.
 2. `/book` – calendar: pick a day and time.
-3. Six intake questions, one per screen (Q2 also takes a short free-text answer). "Skip the rest and just book" is always available.
+3. A short chat (Claude Sonnet 5.5) that adapts to what the prospect says and works through the six intake questions. "Skip the chat and just book" is always available.
 4. Thank-you page: "Thank you [first name]. Your meeting with [host] is on [time]." plus the route-specific closing message. A collapsed **Presenter view** shows the internal output block and routing log.
 5. `/sandbox` – events per host (with intake notes) and the nurture list.
+
+## Chat (`lib/chat.ts`, `app/api/chat/route.ts`)
+- The model runs the conversation and calls a `record_answer` tool as it maps replies to the six questions. It can pick up several answers from one message, skip what it already knows, and ask one follow-up on vague answers.
+- It never sees the scoring, thresholds or routing. Routing runs in code (`lib/routing.ts`) on the recorded answers, so the chat can't be talked into a route.
+- Needs `ANTHROPIC_API_KEY` (server-side env var). Without it the chat shows a setup message and "Skip the chat and just book" still works.
+- Request settings: `claude-sonnet-5-5`, adaptive thinking, effort `low`, and the server-side refusal fallback (`fallbacks: "default"`).
+- Limits: 800 characters per message, 40 messages, 6 tool loops per turn. The endpoint has no auth or rate limit yet, so anyone with the URL can spend API credit.
 
 ## Logic (from the intake spec)
 - Questions + options: `lib/questions.ts` (client-safe). Points: `lib/scoring.ts` (server only). Max 12.
@@ -28,7 +35,7 @@ npm install
 npm run dev     # http://localhost:3000
 npm test        # routing unit tests
 ```
-Deploy: import the repo in Vercel (`vercel.json` is included; no env vars needed).
+Deploy: import the repo in Vercel (`vercel.json` is included) and add `ANTHROPIC_API_KEY` under Settings > Environment Variables (see `.env.example`), then redeploy.
 
 ## Next steps
 - **Google Calendar**: implement `CalendarProvider` (`lib/calendar.ts`) with `freebusy.query` + `events.insert`; swap the `calendar` export.
