@@ -14,7 +14,8 @@ Calendly-style booking link with routing. Next.js (App Router) on Vercel. Sandbo
 - It never sees the scoring, thresholds or routing. Routing runs in code (`lib/routing.ts`) on the recorded answers, so the chat can't be talked into a route.
 - Needs `ANTHROPIC_API_KEY` (server-side env var). Without it the chat shows a setup message and "Skip the chat and just book" still works.
 - Request settings: `claude-sonnet-5-5`, adaptive thinking, effort `low`, and the server-side refusal fallback (`fallbacks: "default"`).
-- Limits: 800 characters per message, 40 messages, 6 tool loops per turn. The endpoint has no auth or rate limit yet, so anyone with the URL can spend API credit.
+- Limits: 800 characters per message, 40 messages, 6 tool loops per turn. Rate limits: 40 chat requests per 10 minutes per IP and 600 per hour overall (a full intake is roughly 8-12 requests). Over the limit, the chat says so and "Skip the chat and just book" still works.
+- The rate limit lives in server memory (`lib/ratelimit.ts`). On Vercel each serverless instance has its own, so it slows abuse down but isn't a hard cap. Move it to a shared store (Supabase or Upstash) when the database is attached. Tune with the optional env vars `CHAT_RATE_LIMIT` and `CHAT_GLOBAL_LIMIT`.
 
 ## Logic (from the intake spec)
 - Questions + options: `lib/questions.ts` (client-safe). Points: `lib/scoring.ts` (server only). Max 12.
