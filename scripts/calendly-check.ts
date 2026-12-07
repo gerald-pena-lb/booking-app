@@ -47,7 +47,7 @@ for (const [label, v] of picks) {
   try {
     const uri = uriOf(v);
     const { resource: et } = await get<{ resource: EventType }>(uri);
-    const plan = planFor(et, "test", process.env.CALENDLY_NOTES_QUESTION);
+    const plan = planFor(et, "test", process.env.CALENDLY_NOTES_QUESTION, "+10000000000");
     const start = new Date(Math.ceil((Date.now() + 120_000) / 60_000) * 60_000);
     const end = new Date(start.getTime() + 14 * 86_400_000);
     const t = await get<{ collection: { status: string }[] }>(`/event_type_available_times?${new URLSearchParams({ event_type: uri, start_time: start.toISOString(), end_time: end.toISOString() })}`);

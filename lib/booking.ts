@@ -15,6 +15,8 @@ export type BookInput = {
   firstName: string;
   lastName: string;
   email: string;
+  /** International form, e.g. "+15551234567". Answers the Calendly phone question. */
+  phone?: string;
   timezone: string;
   answers: Answers;
   detail: string;
@@ -49,7 +51,7 @@ export async function handleBooking(sch: Scheduler, input: BookInput, now = Date
   }
   if (!input.slot || Number.isNaN(Date.parse(input.slot))) return { kind: "error", status: 400, error: "slot is required", log };
   const startIso = toIso(input.slot);
-  const who = { firstName: input.firstName, lastName: input.lastName, email: input.email, timezone: input.timezone };
+  const who = { firstName: input.firstName, lastName: input.lastName, email: input.email, phone: input.phone || undefined, timezone: input.timezone };
 
   const open = await sch.openTimes(now);
   const isOpen = (pool: Pool) => open[pool].includes(startIso);

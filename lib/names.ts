@@ -16,6 +16,17 @@ export function parseName(get: (key: string) => string | null): { first: string;
   return { first, last };
 }
 
+const PHONE_KEYS = ["phone", "phone_number", "invitee_phone", "text_reminder_number"];
+/** A phone number in international form ("+15551234567"), or "" if it isn't one. "00" is read as "+". */
+export function normalizePhone(raw: string): string {
+  const v = raw.trim().replace(/^00/, "+").replace(/[\s().\-\/]/g, "");
+  return /^\+[1-9]\d{6,14}$/.test(v) ? v : "";
+}
+/** The prospect's phone from query params, or "" if absent or not in international form. */
+export function parsePhone(get: (key: string) => string | null): string {
+  return PHONE_KEYS.map((k) => normalizePhone(get(k) ?? "")).find(Boolean) ?? "";
+}
+
 const EMAIL_KEYS = ["email", "invitee_email", "Email", "e_mail"];
 /** The prospect's email from query params (Calendly's redirect sends `invitee_email`), or "" if absent or malformed. */
 export function parseEmail(get: (key: string) => string | null): string {

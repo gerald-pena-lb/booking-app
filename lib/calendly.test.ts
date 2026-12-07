@@ -144,3 +144,17 @@ test("config from env: sandbox without a token, loud error when half set up", ()
   const c = calendlyConfigFromEnv({ CALENDLY_TOKEN: "x", CALENDLY_ROUND_ROBIN_EVENT_TYPE: "r", CALENDLY_ALINKA_EVENT_TYPE: "a", CALENDLY_NOTES_QUESTION: "Notes" });
   assert.deepEqual(c, { token: "x", roundRobin: "r", alinka: "a", notesQuestion: "Notes", base: undefined });
 });
+
+test("required phone question: answered with the prospect's phone, and flagged when there is none", async () => {
+  const typed: EventType = { ...rrType, custom_questions: [
+    { name: "Please share anything that will help prepare for our meeting.", type: "text", position: 0, enabled: true, required: false },
+    { name: "Contact Number", type: "phone_number", position: 1, enabled: true, required: true },
+  ] };
+  const { f, calls } = fake({ types: { RR000000: typed, AL000000: alType } });
+  await make(f, { notesQuestion: "Please share anything that will help prepare for our meeting." }).book("setter", T1, { ...who, phone: "+639171234567" }, meta);
+  assert.deepEqual(calls.find((c) => c.method === "POST")!.body.questions_and_answers, [
+    { question: "Please share anything that will help prepare for our meeting.", answer: meta.notes, position: 0 },
+    { question: "Contact Number", answer: "+639171234567", position: 1 },
+  ]);
+  await assert.rejects(make(fake({ types: { RR000000: typed, AL000000: alType } }).f).book("setter", T1, who, meta), /requires a phone number/);
+});

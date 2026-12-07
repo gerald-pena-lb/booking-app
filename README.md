@@ -44,7 +44,7 @@ The app talks to a `Scheduler` (`lib/scheduler.ts`) with two calendars: the **ro
 
 Event type requirements (the app reports a clear error in the server log if one isn't met):
 - Active. No payment required.
-- **No required custom questions** other than the optional notes question, since the app can't answer them.
+- **No required custom questions** other than a phone number question, since the app can't answer them. A phone number question (required or not) is answered with the prospect's phone, which `/book` asks for in Calendly mode (international form, for example +15551234567) unless the redirect passes `phone`, `phone_number` or `invitee_phone`.
 - Location: a conference link (Zoom, Meet, Teams, GoTo, Webex), inbound call, or a single fixed location. Not "ask the invitee" or "outbound call". Round robin event types are booked without a location, as Calendly requires.
 - **The prospect's email is required** (Calendly sends the invite to it). It is read from the redirect's `invitee_email` / `email`; if it's missing, `/book` asks for it.
 - To get the intake notes onto the booking, add an optional text question (for example "Intake notes") to both event types and set `CALENDLY_NOTES_QUESTION` to its exact name. Without it, the notes are only in the app's Presenter view.

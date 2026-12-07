@@ -4,7 +4,7 @@
  * Implemented by the sandbox (in memory) and by Calendly (lib/calendly.ts).
  */
 export type Pool = "alinka" | "setter";
-export type Invitee = { firstName: string; lastName: string; email: string; timezone: string };
+export type Invitee = { firstName: string; lastName: string; email: string; timezone: string; phone?: string };
 export type BookMeta = { title: string; notes: string; score: number };
 export type Booked = { host: string; hostEmail: string; start: string; eventId: string; cancelUrl?: string; rescheduleUrl?: string };
 

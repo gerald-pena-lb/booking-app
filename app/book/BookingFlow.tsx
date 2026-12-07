@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { parseEmail, parseName } from "@/lib/names";
+import { normalizePhone, parseEmail, parseName, parsePhone } from "@/lib/names";
 import { CHOICE_QUESTIONS, END_MESSAGES } from "@/lib/questions";
 
 type Result = { kind: "booked" | "nurture"; host?: string; hostEmail?: string; cancelUrl?: string; rescheduleUrl?: string; message: string; output: string; log: string[] };
@@ -38,13 +38,15 @@ function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string
 export default function BookingFlow() {
   const sp = useSearchParams();
   const fromUrl = parseName((k) => sp.get(k));
-  const [typed, setTyped] = useState({ first: "", last: "", email: "" });
+  const [typed, setTyped] = useState({ first: "", last: "", email: "", phone: "" });
   const first = fromUrl.first || typed.first;
   const last = fromUrl.last || typed.last;
   const email = parseEmail((k) => sp.get(k)) || typed.email;
+  const phone = parsePhone((k) => sp.get(k)) || typed.phone;
+  const [phoneError, setPhoneError] = useState(false);
   const [mode, setMode] = useState<"sandbox" | "calendly" | null>(null);
-  // Calendly books by email, so it needs one. In sandbox mode only a name is needed.
-  const needsDetails = !first.trim() || (mode === "calendly" && !email);
+  // Calendly books by email and our event types ask for a phone number. In sandbox mode only a name is needed.
+  const needsDetails = !first.trim() || (mode === "calendly" && (!email || !phone));
 
   const [step, setStep] = useState<"calendar" | "chat" | "offer" | "done">("calendar");
   const [slots, setSlots] = useState<string[] | null>(null);
@@ -113,7 +115,7 @@ export default function BookingFlow() {
     setBusy(true); setError(null);
     const res = await fetch("/api/book", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ firstName: first, lastName: last, email, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, slot: when, answers: a, detail: d, choice: opts.choice }),
+      body: JSON.stringify({ firstName: first, lastName: last, email, phone, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, slot: when, answers: a, detail: d, choice: opts.choice }),
     });
     const data = await res.json();
     setBusy(false);
@@ -133,7 +135,13 @@ export default function BookingFlow() {
   if (needsDetails) {
     // Missing name or email in the URL: ask for it right here instead of dead-ending.
     return (
-      <form className="card" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setTyped({ first: String(d.get("f")).trim(), last: String(d.get("l")).trim(), email: String(d.get("e") ?? "").trim() }); }}>
+      <form className="card" onSubmit={(e) => {
+        e.preventDefault();
+        const d = new FormData(e.currentTarget);
+        const p = mode === "calendly" ? normalizePhone(String(d.get("p") ?? "")) : "";
+        setPhoneError(mode === "calendly" && !p);
+        setTyped({ first: String(d.get("f")).trim(), last: String(d.get("l")).trim(), email: String(d.get("e") ?? "").trim(), phone: p });
+      }}>
         <h1>Before we start</h1>
         <p className="muted">Tell us who you are, then pick a time.</p>
         <label htmlFor="f">First name</label>
@@ -144,6 +152,13 @@ export default function BookingFlow() {
           <>
             <label htmlFor="e">Email</label>
             <input id="e" name="e" type="email" required={mode === "calendly"} defaultValue={email} autoComplete="email" />
+          </>
+        )}
+        {mode === "calendly" && (
+          <>
+            <label htmlFor="p">Phone number, with country code</label>
+            <input id="p" name="p" type="tel" required defaultValue={phone} placeholder="+1 555 123 4567" autoComplete="tel" />
+            {phoneError && <p className="muted">Please include your country code, for example +1 for the US or +63 for the Philippines.</p>}
           </>
         )}
         <div className="row"><button className="primary">Continue</button></div>

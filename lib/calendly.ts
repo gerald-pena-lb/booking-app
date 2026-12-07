@@ -44,7 +44,8 @@ const OPEN_TIMES_TTL_MS = 15_000;
 const EVENT_TYPE_TTL_MS = 10 * 60_000;
 
 /** What we'd send for this event type, and anything about its setup that would make booking fail. */
-export function planFor(et: EventType, notes: string, notesQuestion?: string) {
+/** `phone` answers the event type's phone number question, if it has one. */
+export function planFor(et: EventType, notes: string, notesQuestion?: string, phone?: string) {
   const problems: string[] = [];
   const label = `"${et.name ?? et.uri}"`;
   if (et.active === false) problems.push(`The event type ${label} is turned off in Calendly.`);
@@ -64,6 +65,10 @@ export function planFor(et: EventType, notes: string, notesQuestion?: string) {
       // Single-line questions can't hold line breaks.
       const answer = (q.type === "string" ? notes.replace(/\s*\n\s*/g, " | ") : notes).slice(0, 1000);
       qa.push({ question: q.name, answer, position: q.position });
+    } else if (q.type === "phone_number" && phone) {
+      qa.push({ question: q.name, answer: phone, position: q.position });
+    } else if (q.type === "phone_number" && q.required) {
+      problems.push(`The event type ${label} requires a phone number, and none was given for this prospect.`);
     } else if (q.required) {
       problems.push(`The event type ${label} has a required question "${q.name}". We can't answer it, so make it optional or remove it.`);
     }
@@ -121,7 +126,7 @@ export function createCalendlyScheduler(cfg: CalendlyConfig, fetchImpl: typeof f
 
     async book(pool, startIso, who: Invitee, meta) {
       const et = await eventType(pool);
-      const plan = planFor(et, meta.notes, cfg.notesQuestion);
+      const plan = planFor(et, meta.notes, cfg.notesQuestion, who.phone);
       if (plan.problems.length) throw new SchedulerConfigError(plan.problems.join(" "));
 
       // Re-check against live availability so a stale picker gives a clean "taken" answer.
