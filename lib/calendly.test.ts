@@ -158,3 +158,19 @@ test("required phone question: answered with the prospect's phone, and flagged w
   ]);
   await assert.rejects(make(fake({ types: { RR000000: typed, AL000000: alType } }).f).book("setter", T1, who, meta), /requires a phone number/);
 });
+
+test("routing form submission: name, email and phone are read back by question label", async () => {
+  const { fetchRoutingSubmission } = await import("./calendly.ts");
+  let seen = "";
+  const f = (async (url: string) => {
+    seen = url;
+    return new Response(JSON.stringify({ resource: { questions_and_answers: [
+      { question: "First name", answer: "Ada" }, { question: "Last name", answer: "Lovelace" },
+      { question: "Email", answer: "ada@example.com" }, { question: "Phone number", answer: "+1 202-555-0123" },
+    ] } }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const cfg = { token: "T", roundRobin: "r", alinka: "a" };
+  assert.deepEqual(await fetchRoutingSubmission(cfg, "0a1b2c3d-1111-2222-3333-444455556666", f), { first: "Ada", last: "Lovelace", email: "ada@example.com", phone: "+1 202-555-0123" });
+  assert.equal(seen, `${BASE}/routing_form_submissions/0a1b2c3d-1111-2222-3333-444455556666`);
+  assert.equal(await fetchRoutingSubmission(cfg, "../users/me", f), null, "rejects anything that isn't a uuid");
+});

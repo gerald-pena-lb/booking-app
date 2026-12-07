@@ -180,3 +180,36 @@ export function calendlyConfigFromEnv(env: Record<string, string | undefined> = 
     base: env.CALENDLY_API_BASE || undefined,
   };
 }
+
+export type Prefill = { first: string; last: string; email: string; phone: string };
+
+/**
+ * Contact details from a Calendly routing form submission. Calendly's external-URL redirect only
+ * passes `name`, `email` and `submission_uuid`, so the phone has to be read back from the API.
+ * Questions are matched by their label (first name, last name, name, email, phone).
+ */
+export async function fetchRoutingSubmission(cfg: CalendlyConfig, uuid: string, fetchImpl: typeof fetch = fetch): Promise<Prefill | null> {
+  if (!/^[0-9a-f-]{16,64}$/i.test(uuid)) return null;
+  const base = (cfg.base ?? "https://api.calendly.com").replace(/\/$/, "");
+  const res = await fetchImpl(`${base}/routing_form_submissions/${uuid}`, { headers: { Authorization: `Bearer ${cfg.token}` } });
+  if (!res.ok) return null;
+  const json = (await res.json().catch(() => null)) as { resource?: { questions_and_answers?: { question?: string; answer?: string | null }[] } } | null;
+  const out: Prefill = { first: "", last: "", email: "", phone: "" };
+  let full = "";
+  for (const qa of json?.resource?.questions_and_answers ?? []) {
+    const q = (qa.question ?? "").toLowerCase();
+    const a = String(qa.answer ?? "").trim().slice(0, 200);
+    if (!a) continue;
+    if (/first/.test(q)) out.first ||= a;
+    else if (/last|surname/.test(q)) out.last ||= a;
+    else if (/e-?mail/.test(q)) out.email ||= a;
+    else if (/phone|mobile|contact number/.test(q)) out.phone ||= a;
+    else if (/name/.test(q)) full ||= a;
+  }
+  if (full && !out.first) {
+    const [f, ...rest] = full.split(/\s+/);
+    out.first = f;
+    out.last ||= rest.join(" ");
+  }
+  return out;
+}

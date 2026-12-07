@@ -15,8 +15,14 @@ function Intake() {
   const ok = first.trim() && last.trim();
 
   useEffect(() => {
-    if (incoming.first) router.replace(`/book?${new URLSearchParams({ first_name: incoming.first, last_name: incoming.last, ...(incomingEmail ? { email: incomingEmail } : {}) })}`);
-  }, [incoming.first, incoming.last, incomingEmail, router]);
+    if (!incoming.first) return;
+    // Keep every incoming param (Calendly's submission_uuid, phone, ...) and add the parsed name.
+    const q = new URLSearchParams(sp.toString());
+    q.set("first_name", incoming.first);
+    q.set("last_name", incoming.last);
+    if (incomingEmail) q.set("email", incomingEmail);
+    router.replace(`/book?${q}`);
+  }, [incoming.first, incoming.last, incomingEmail, router, sp]);
 
   if (forwarding) return <div className="card">One moment…</div>;
   return (

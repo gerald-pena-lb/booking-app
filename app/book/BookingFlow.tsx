@@ -39,10 +39,22 @@ export default function BookingFlow() {
   const sp = useSearchParams();
   const fromUrl = parseName((k) => sp.get(k));
   const [typed, setTyped] = useState({ first: "", last: "", email: "", phone: "" });
-  const first = fromUrl.first || typed.first;
-  const last = fromUrl.last || typed.last;
-  const email = parseEmail((k) => sp.get(k)) || typed.email;
-  const phone = parsePhone((k) => sp.get(k)) || typed.phone;
+  // Calendly's routing form redirect sends name, email and submission_uuid; the phone is read back from Calendly.
+  const submission = sp.get("submission_uuid") ?? "";
+  const [prefill, setPrefill] = useState<{ first: string; last: string; email: string; phone: string } | null>(null);
+  const [prefillDone, setPrefillDone] = useState(!submission);
+  useEffect(() => {
+    if (!submission) return;
+    fetch(`/api/prefill?submission=${encodeURIComponent(submission)}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.found) setPrefill(d); })
+      .catch(() => {})
+      .finally(() => setPrefillDone(true));
+  }, [submission]);
+  const first = typed.first || fromUrl.first || prefill?.first || "";
+  const last = typed.last || fromUrl.last || prefill?.last || "";
+  const email = typed.email || parseEmail((k) => sp.get(k)) || parseEmail((k) => (k === "email" ? prefill?.email ?? null : null));
+  const phone = typed.phone || parsePhone((k) => sp.get(k)) || prefill?.phone || "";
   const [phoneError, setPhoneError] = useState(false);
   const [mode, setMode] = useState<"sandbox" | "calendly" | null>(null);
   // Calendly books by email and our event types ask for a phone number. In sandbox mode only a name is needed.
@@ -131,6 +143,8 @@ export default function BookingFlow() {
     if (opts.slot) setSlot(opts.slot); // the final time may differ from the first pick
     setResult(data); setStep("done");
   }
+
+  if (!prefillDone) return <div className="card">One moment…</div>;
 
   if (needsDetails) {
     // Missing name or email in the URL: ask for it right here instead of dead-ending.
