@@ -1,12 +1,12 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { parseName } from "@/lib/names";
+import { parseEmail, parseName } from "@/lib/names";
 import { CHOICE_QUESTIONS, END_MESSAGES } from "@/lib/questions";
 
-type Result = { kind: "booked" | "nurture"; host?: string; hostEmail?: string; message: string; output: string; log: string[] };
+type Result = { kind: "booked" | "nurture"; host?: string; hostEmail?: string; cancelUrl?: string; rescheduleUrl?: string; message: string; output: string; log: string[] };
 /** Shown instead of booking: either the Alinka offer, or "that time isn't open, pick another". */
-type Offer = { mode: "offer" | "reschedule"; slots: string[]; setter?: string; originalSlot?: string; message?: string };
+type Offer = { mode: "offer" | "reschedule"; slots: string[]; setter?: string | null; originalSlot?: string; message?: string };
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA"); // YYYY-MM-DD in viewer's tz
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const fmtFull = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "full", timeStyle: "short" });
@@ -38,10 +38,13 @@ function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string
 export default function BookingFlow() {
   const sp = useSearchParams();
   const fromUrl = parseName((k) => sp.get(k));
-  const [typed, setTyped] = useState({ first: "", last: "" });
+  const [typed, setTyped] = useState({ first: "", last: "", email: "" });
   const first = fromUrl.first || typed.first;
   const last = fromUrl.last || typed.last;
-  const hasName = first.trim() && (last.trim() || fromUrl.first);
+  const email = parseEmail((k) => sp.get(k)) || typed.email;
+  const [mode, setMode] = useState<"sandbox" | "calendly" | null>(null);
+  // Calendly books by email, so it needs one. In sandbox mode only a name is needed.
+  const needsDetails = !first.trim() || (mode === "calendly" && !email);
 
   const [step, setStep] = useState<"calendar" | "chat" | "offer" | "done">("calendar");
   const [slots, setSlots] = useState<string[] | null>(null);
@@ -60,8 +63,16 @@ export default function BookingFlow() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [offerSlot, setOfferSlot] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
   const loadSlots = () =>
-    fetch("/api/availability").then((r) => r.json()).then((d: { slots: { t: string }[] }) => setSlots(d.slots.map((x) => x.t)));
+    fetch("/api/availability")
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.message ?? "We couldn't load availability.");
+        setMode(d.mode); setLoadError(null);
+        setSlots((d.slots as { t: string }[]).map((x) => x.t));
+      })
+      .catch((e: Error) => { setLoadError(e.message); setSlots([]); });
   useEffect(() => { loadSlots(); }, []);
 
   async function talk(history: Turn[], a = answers, n = notes) {
@@ -102,7 +113,7 @@ export default function BookingFlow() {
     setBusy(true); setError(null);
     const res = await fetch("/api/book", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ firstName: first, lastName: last, slot: when, answers: a, detail: d, choice: opts.choice }),
+      body: JSON.stringify({ firstName: first, lastName: last, email, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, slot: when, answers: a, detail: d, choice: opts.choice }),
     });
     const data = await res.json();
     setBusy(false);
@@ -119,16 +130,22 @@ export default function BookingFlow() {
     setResult(data); setStep("done");
   }
 
-  if (!hasName) {
-    // No usable name in the URL: ask for it right here instead of dead-ending.
+  if (needsDetails) {
+    // Missing name or email in the URL: ask for it right here instead of dead-ending.
     return (
-      <form className="card" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setTyped({ first: String(d.get("f")).trim(), last: String(d.get("l")).trim() }); }}>
+      <form className="card" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setTyped({ first: String(d.get("f")).trim(), last: String(d.get("l")).trim(), email: String(d.get("e") ?? "").trim() }); }}>
         <h1>Before we start</h1>
         <p className="muted">Tell us who you are, then pick a time.</p>
         <label htmlFor="f">First name</label>
-        <input id="f" name="f" type="text" required autoComplete="given-name" />
+        <input id="f" name="f" type="text" required defaultValue={first} autoComplete="given-name" />
         <label htmlFor="l">Last name</label>
-        <input id="l" name="l" type="text" required autoComplete="family-name" />
+        <input id="l" name="l" type="text" defaultValue={last} autoComplete="family-name" />
+        {mode !== "sandbox" && (
+          <>
+            <label htmlFor="e">Email</label>
+            <input id="e" name="e" type="email" required={mode === "calendly"} defaultValue={email} autoComplete="email" />
+          </>
+        )}
         <div className="row"><button className="primary">Continue</button></div>
       </form>
     );
@@ -147,7 +164,9 @@ export default function BookingFlow() {
           <h1>Hi {first}, pick a time</h1>
           <p className="muted">Times shown in your local time zone.</p>
           {error && <p style={{ color: "crimson" }}>{error}</p>}
-          {slots === null ? <p>Loading availability…</p> : <SlotPicker slots={slots} value={slot} onChange={setSlot} />}
+          {slots === null ? <p>Loading availability…</p> : loadError ? (
+            <p style={{ color: "crimson" }}>{loadError} <button className="link" onClick={() => { setSlots(null); loadSlots(); }}>Try again</button></p>
+          ) : <SlotPicker slots={slots} value={slot} onChange={setSlot} />}
           <div className="row"><button className="primary" disabled={!slot} onClick={() => (chatDone ? book() : setStep("chat"))}>Next</button></div>
         </>
       )}
@@ -189,10 +208,10 @@ export default function BookingFlow() {
 
       {step === "offer" && offer && (
         <>
-          {offer.mode === "offer" && offer.setter && offer.originalSlot ? (
+          {offer.mode === "offer" && offer.originalSlot ? (
             <>
               <h1>One more thing, {first}</h1>
-              <p>{END_MESSAGES.offer(offer.setter, fmtFull(offer.originalSlot))}</p>
+              <p>{END_MESSAGES.offer(offer.setter ?? null, fmtFull(offer.originalSlot))}</p>
               <h2>Alinka&apos;s availability</h2>
               <SlotPicker slots={offer.slots} value={offerSlot} onChange={setOfferSlot} />
               <div className="row">
@@ -200,7 +219,7 @@ export default function BookingFlow() {
                   {busy ? "Booking…" : offerSlot ? `Book with Alinka · ${fmtFull(offerSlot)}` : "Book with Alinka"}
                 </button>
                 <button disabled={busy} onClick={() => book(answers, notes.q2 ?? "", { choice: "keep", slot: offer.originalSlot })}>
-                  Keep my time with {offer.setter}
+                  Keep my time{offer.setter ? ` with ${offer.setter}` : ""}
                 </button>
               </div>
             </>
@@ -224,6 +243,9 @@ export default function BookingFlow() {
           <h1 className="ok">Thank you {first}.</h1>
           {result.kind === "booked" && slot && <p>Your meeting with <b>{result.host}</b> is on <b>{fmtFull(slot)}</b>.</p>}
           <p>{result.message}</p>
+          {result.kind === "booked" && result.rescheduleUrl && (
+            <p className="muted">A calendar invite is on its way to {email}. Need to change it? <a href={result.rescheduleUrl}>Reschedule</a> or <a href={result.cancelUrl}>cancel</a>.</p>
+          )}
           <details>
             <summary>Presenter view (internal: hide when showing a prospect)</summary>
             <pre className="log">{result.output}</pre>

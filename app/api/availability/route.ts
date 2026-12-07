@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
+import { schedulerFailure } from "@/lib/api-errors";
 import { availability } from "@/lib/booking";
-import { calendar } from "@/lib/calendar";
+import { getScheduler } from "@/lib/scheduler-env";
 
 export const dynamic = "force-dynamic";
 
 /** Union of the two calendars (round robin + Alinka). Each time says which calendar is open. */
 export async function GET() {
-  return NextResponse.json({ slots: await availability(calendar) });
+  try {
+    const sch = getScheduler();
+    return NextResponse.json({ mode: sch.mode, slots: await availability(sch) });
+  } catch (err) {
+    return schedulerFailure(err);
+  }
 }

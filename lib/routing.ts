@@ -93,11 +93,14 @@ export function endMessage(d: Decision): string {
   return END_MESSAGES.setter;
 }
 
-/** The internal output block from the spec (never shown to the prospect). */
-export function outputBlock(name: string, a: Answers, d: Decision, setter?: HostId): string {
+/**
+ * The internal output block from the spec (never shown to the prospect).
+ * `setter` is the assigned setter's name; when the calendar assigns one itself and it isn't known yet, leave it out.
+ */
+export function outputBlock(name: string, a: Answers, d: Decision, setter?: string): string {
   const L = (id: string) => (a[id] ?? "-");
   const routeLine =
-    d.route === "alinka" ? "DIRECT TO ALINKA" : d.route === "nurture" ? "NURTURE" : `SETTER: ${setter ? setter[0].toUpperCase() + setter.slice(1) : "unassigned"}`;
+    d.route === "alinka" ? "DIRECT TO ALINKA" : d.route === "nurture" ? "NURTURE" : `SETTER: ${setter ?? "assigned by the round robin"}`;
   return [
     `PROSPECT: ${name}`,
     `ANSWERS: Q1 ${L("q1")} | Q2 ${L("q2")} | Q3 ${L("q3")} | Q4 ${L("q4")} | Q5 ${L("q5")} | Q6 ${L("q6")}`,

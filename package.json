@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lib/routing.test.ts lib/chat.test.ts lib/booking.test.ts lib/ratelimit.test.ts"
+    "test": "node --experimental-strip-types --test lib/routing.test.ts lib/chat.test.ts lib/booking.test.ts lib/ratelimit.test.ts lib/calendly.test.ts",
+    "calendly:check": "node --experimental-strip-types scripts/calendly-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -24,11 +24,42 @@ Calendly-style booking link with routing. Next.js (App Router) on Vercel. Sandbo
 - **Nurture** (no call booked): Q3 = a AND Q6 = a AND Q4 = d. Logged on the nurture list.
 - **Setter round robin:** the setter who did not get the last setter booking, or the other if they're busy at the chosen time.
 
-## Two calendars (`lib/booking.ts`, unit-tested)
+## Calendars: sandbox or Calendly
+The app talks to a `Scheduler` (`lib/scheduler.ts`) with two calendars: the **round robin** (setters) and **Alinka**.
+- **No `CALENDLY_TOKEN`** → in-memory sandbox (default; what the demo uses).
+- **`CALENDLY_TOKEN` set** → Calendly (`lib/calendly.ts`). Availability comes from `GET /event_type_available_times` for the two event types, so Calendly's own Google/Outlook sync is what decides who is free. Bookings are made with `POST /invitees` (the Scheduling API), and Calendly sends its normal invites and notifications. Calendly's round robin picks the setter itself, so the host is read back after booking.
+
+### Calendly setup
+1. In Calendly, create a **personal access token** (Profile > Developer > Personal access tokens) as an organization owner or admin, with the scopes `users:read`, `event_types:read`, `scheduled_events:read` and `scheduled_events:write`.
+2. Have two event types: a **round robin** one for the setters, and Alinka's own.
+3. Run `CALENDLY_TOKEN=... npm run calendly:check`. It lists your event types with their URIs. Set the two env vars below, run it again, and it checks each event type can be booked through the API (read-only, it never books).
+4. In Vercel add the variables, then redeploy:
+
+| Variable | Value |
+|---|---|
+| `CALENDLY_TOKEN` | the personal access token |
+| `CALENDLY_ROUND_ROBIN_EVENT_TYPE` | the round robin event type URI (or its UUID) |
+| `CALENDLY_ALINKA_EVENT_TYPE` | Alinka's event type URI (or its UUID) |
+| `CALENDLY_NOTES_QUESTION` | optional: the exact name of a text question on both event types, to receive the intake notes (see below) |
+
+Event type requirements (the app reports a clear error in the server log if one isn't met):
+- Active. No payment required.
+- **No required custom questions** other than the optional notes question, since the app can't answer them.
+- Location: a conference link (Zoom, Meet, Teams, GoTo, Webex), inbound call, or a single fixed location. Not "ask the invitee" or "outbound call". Round robin event types are booked without a location, as Calendly requires.
+- **The prospect's email is required** (Calendly sends the invite to it). It is read from the redirect's `invitee_email` / `email`; if it's missing, `/book` asks for it.
+- To get the intake notes onto the booking, add an optional text question (for example "Intake notes") to both event types and set `CALENDLY_NOTES_QUESTION` to its exact name. Without it, the notes are only in the app's Presenter view.
+
+Limits and caveats:
+- Calendly caps booking creation at 10/minute, 50/hour and 100/day on paid non-Enterprise plans, and 5/day on free plans. Past the cap the prospect sees a "try again" message.
+- The Scheduling API is documented, but this integration was tested against a fake Calendly built from those docs, not against a live account. Run `npm run calendly:check` first, and make a test booking before sharing the link.
+- Anyone can still book your event types directly on Calendly's own pages, bypassing the routing here.
+- The "offer" is not a hold: nothing is booked on the setter calendar while the prospect decides.
+
+## Two calendars: how a time is booked (`lib/booking.ts`, unit-tested)
 | Prospect | Chosen time | What happens |
 |---|---|---|
 | Ready for Alinka | Alinka is free | Booked with Alinka |
-| Ready for Alinka | Only the round robin is free | **Nothing is booked yet.** They see: "Okay. Just a moment ago you were automatically scheduled with [setter] on [time], but based on what you shared, it looks like this is a good fit to talk to our co-founder directly. You can keep your time with our publishing consultant and get sent to Alinka eventually, or you can book your time with Alinka here." with Alinka's open times. |
+| Ready for Alinka | Only the round robin is free | **Nothing is booked yet.** They see: "Okay. Just a moment ago you were automatically scheduled with [setter, or \"one of our publishing consultants\" when Calendly picks them] on [time], but based on what you shared, it looks like this is a good fit to talk to our co-founder directly. You can keep your time with our publishing consultant and get sent to Alinka eventually, or you can book your time with Alinka here." with Alinka's open times. |
 | ↳ chooses an Alinka time | | Booked with Alinka. The setter time is never taken. |
 | ↳ keeps their time | | Booked with the setter at the original time. The intake notes say to send them on to Alinka after the setter call. |
 | Not ready | Only Alinka is free | Asked to pick another time from the round robin calendar. Nothing is booked. |

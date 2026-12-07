@@ -1,21 +1,22 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { parseName } from "@/lib/names";
+import { parseEmail, parseName } from "@/lib/names";
 
 /** Step 0: intake form. If a name already arrives in the URL (e.g. from Calendly), skip straight to /book. */
 function Intake() {
   const router = useRouter();
   const sp = useSearchParams();
   const incoming = parseName((k) => sp.get(k));
+  const incomingEmail = parseEmail((k) => sp.get(k));
   const forwarding = Boolean(incoming.first);
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const ok = first.trim() && last.trim();
 
   useEffect(() => {
-    if (incoming.first) router.replace(`/book?${new URLSearchParams({ first_name: incoming.first, last_name: incoming.last })}`);
-  }, [incoming.first, incoming.last, router]);
+    if (incoming.first) router.replace(`/book?${new URLSearchParams({ first_name: incoming.first, last_name: incoming.last, ...(incomingEmail ? { email: incomingEmail } : {}) })}`);
+  }, [incoming.first, incoming.last, incomingEmail, router]);
 
   if (forwarding) return <div className="card">One moment…</div>;
   return (

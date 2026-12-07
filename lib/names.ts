@@ -15,3 +15,10 @@ export function parseName(get: (key: string) => string | null): { first: string;
   }
   return { first, last };
 }
+
+const EMAIL_KEYS = ["email", "invitee_email", "Email", "e_mail"];
+/** The prospect's email from query params (Calendly's redirect sends `invitee_email`), or "" if absent or malformed. */
+export function parseEmail(get: (key: string) => string | null): string {
+  const v = EMAIL_KEYS.map((k) => (get(k) ?? "").trim()).find(Boolean) ?? "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : "";
+}

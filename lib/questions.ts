@@ -99,7 +99,7 @@ export const END_MESSAGES = {
     `Based on what you shared, the best next step is a strategy call with Alinka, our co-founder. She'll map out exactly how ${service} would work for you.`,
   setter: "Based on what you shared, the best next step is a short call with our team to map out your goals, so we point you to the right path.",
   /** Shown when a ready prospect's chosen time is only open on the round robin calendar. `when` is already formatted. */
-  offer: (setter: string, when: string) =>
-    `Okay. Just a moment ago you were automatically scheduled with ${setter} on ${when}, but based on what you shared, it looks like this is a good fit to talk to our co-founder directly. You can keep your time with our publishing consultant and get sent to Alinka eventually, or you can book your time with Alinka here.`,
+  offer: (setter: string | null, when: string) =>
+    `Okay. Just a moment ago you were automatically scheduled with ${setter ?? "one of our publishing consultants"} on ${when}, but based on what you shared, it looks like this is a good fit to talk to our co-founder directly. You can keep your time with our publishing consultant and get sent to Alinka eventually, or you can book your time with Alinka here.`,
   nurture: "Thanks for sharing all this. I'll send you a few resources that fit where you are right now, and we can reconnect when the timing is right.",
 };

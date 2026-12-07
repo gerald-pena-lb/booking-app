@@ -1,6 +1,7 @@
 import { calendar } from "@/lib/calendar";
 import { HOSTS } from "@/lib/config";
 import { leads } from "@/lib/leads";
+import { calendarMode } from "@/lib/scheduler-env";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,20 @@ export default async function Sandbox() {
   const events = (await calendar.listEvents()).filter((e) => !e.id.startsWith("seed_"));
   const fmt = (n: number) => new Date(n).toLocaleString("en-GB", { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" });
   const nurture = leads();
+  if (calendarMode() === "calendly") {
+    return (
+      <div className="card">
+        <h1>Calendly mode</h1>
+        <p className="muted">Bookings are made in Calendly, so see them there. Only prospects routed to nurture (no call booked) are listed here, and the list resets when the server restarts.</p>
+        {nurture.length === 0 ? <p className="muted">Nobody yet.</p> : (
+          <table><tbody>
+            {nurture.map((l, i) => <tr key={i}><td>{fmt(l.at)}</td><td>{l.name}<details><summary>Intake notes</summary><pre className="log">{l.output}</pre></details></td></tr>)}
+          </tbody></table>
+        )}
+        <div className="row"><a href="/">Back to booking form</a></div>
+      </div>
+    );
+  }
   return (
     <div className="card">
       <h1>Sandbox calendars</h1>
