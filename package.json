@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lib/routing.test.ts lib/chat.test.ts"
+    "test": "node --experimental-strip-types --test lib/routing.test.ts lib/chat.test.ts lib/booking.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

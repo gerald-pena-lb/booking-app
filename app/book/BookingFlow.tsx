@@ -2,13 +2,38 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseName } from "@/lib/names";
-import { CHOICE_QUESTIONS } from "@/lib/questions";
+import { CHOICE_QUESTIONS, END_MESSAGES } from "@/lib/questions";
 
 type Result = { kind: "booked" | "nurture"; host?: string; hostEmail?: string; message: string; output: string; log: string[] };
+/** Shown instead of booking: either the Alinka offer, or "that time isn't open, pick another". */
+type Offer = { mode: "offer" | "reschedule"; slots: string[]; setter?: string; originalSlot?: string; message?: string };
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA"); // YYYY-MM-DD in viewer's tz
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const fmtFull = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "full", timeStyle: "short" });
 type Turn = { role: "user" | "assistant"; content: string };
+
+function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string | null; onChange: (s: string) => void }) {
+  const days = useMemo(() => [...new Set(slots.map(dayKey))], [slots]);
+  const [picked, setPicked] = useState<string>(() => (value ? dayKey(value) : days[0] ?? ""));
+  const day = days.includes(picked) ? picked : days[0];
+  return (
+    <>
+      <div className="days">
+        {days.map((d) => (
+          <button key={d} className={`day ${d === day ? "sel" : ""}`} onClick={() => setPicked(d)}>
+            {new Date(d + "T12:00").toLocaleDateString([], { weekday: "short" })}<br />
+            {new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}
+          </button>
+        ))}
+      </div>
+      <div className="slots">
+        {slots.filter((s) => dayKey(s) === day).map((s) => (
+          <button key={s} className={`slot ${s === value ? "sel" : ""}`} onClick={() => onChange(s)}>{fmtTime(s)}</button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export default function BookingFlow() {
   const sp = useSearchParams();
@@ -18,9 +43,8 @@ export default function BookingFlow() {
   const last = fromUrl.last || typed.last;
   const hasName = first.trim() && (last.trim() || fromUrl.first);
 
-  const [step, setStep] = useState<"calendar" | "chat" | "done">("calendar");
+  const [step, setStep] = useState<"calendar" | "chat" | "offer" | "done">("calendar");
   const [slots, setSlots] = useState<string[] | null>(null);
-  const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [chat, setChat] = useState<Turn[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -33,9 +57,11 @@ export default function BookingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [offerSlot, setOfferSlot] = useState<string | null>(null);
 
   const loadSlots = () =>
-    fetch("/api/availability").then((r) => r.json()).then((d) => { setSlots(d.slots); setDay((cur) => cur ?? (d.slots[0] ? dayKey(d.slots[0]) : null)); });
+    fetch("/api/availability").then((r) => r.json()).then((d: { slots: { t: string }[] }) => setSlots(d.slots.map((x) => x.t)));
   useEffect(() => { loadSlots(); }, []);
 
   async function talk(history: Turn[], a = answers, n = notes) {
@@ -71,18 +97,25 @@ export default function BookingFlow() {
     talk(history);
   }
 
-  const days = useMemo(() => [...new Set((slots ?? []).map(dayKey))], [slots]);
-  const daySlots = (slots ?? []).filter((s) => dayKey(s) === day);
-
-  async function book(a = answers, d = notes.q2 ?? "") {
+  async function book(a = answers, d = notes.q2 ?? "", opts: { choice?: "alinka" | "keep"; slot?: string | null } = {}) {
+    const when = opts.slot ?? slot;
     setBusy(true); setError(null);
     const res = await fetch("/api/book", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ firstName: first, lastName: last, slot, answers: a, detail: d }),
+      body: JSON.stringify({ firstName: first, lastName: last, slot: when, answers: a, detail: d, choice: opts.choice }),
     });
     const data = await res.json();
     setBusy(false);
     if (!res.ok) { setError(data.error ?? "Something went wrong"); setStep("calendar"); setSlot(null); loadSlots(); return; }
+    if (data.kind === "offer") {
+      setOffer({ mode: "offer", slots: data.alinkaSlots, setter: data.setter, originalSlot: data.originalSlot });
+      setOfferSlot(null); setStep("offer"); return;
+    }
+    if (data.kind === "reschedule") {
+      setOffer({ mode: "reschedule", slots: data.slots, message: data.message });
+      setOfferSlot(null); setStep("offer"); return;
+    }
+    if (opts.slot) setSlot(opts.slot); // the final time may differ from the first pick
     setResult(data); setStep("done");
   }
 
@@ -114,23 +147,7 @@ export default function BookingFlow() {
           <h1>Hi {first}, pick a time</h1>
           <p className="muted">Times shown in your local time zone.</p>
           {error && <p style={{ color: "crimson" }}>{error}</p>}
-          {slots === null ? <p>Loading availability…</p> : (
-            <>
-              <div className="days">
-                {days.map((d) => (
-                  <button key={d} className={`day ${d === day ? "sel" : ""}`} onClick={() => { setDay(d); setSlot(null); }}>
-                    {new Date(d + "T12:00").toLocaleDateString([], { weekday: "short" })}<br />
-                    {new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}
-                  </button>
-                ))}
-              </div>
-              <div className="slots">
-                {daySlots.map((s) => (
-                  <button key={s} className={`slot ${s === slot ? "sel" : ""}`} onClick={() => setSlot(s)}>{fmtTime(s)}</button>
-                ))}
-              </div>
-            </>
-          )}
+          {slots === null ? <p>Loading availability…</p> : <SlotPicker slots={slots} value={slot} onChange={setSlot} />}
           <div className="row"><button className="primary" disabled={!slot} onClick={() => (chatDone ? book() : setStep("chat"))}>Next</button></div>
         </>
       )}
@@ -167,6 +184,38 @@ export default function BookingFlow() {
               return `${q.id.toUpperCase()}: ${o ? `${o.id}) ${o.label}` : "-"}${notes[q.id] ? `\n    "${notes[q.id]}"` : ""}`;
             }).join("\n")}</pre>
           </details>
+        </>
+      )}
+
+      {step === "offer" && offer && (
+        <>
+          {offer.mode === "offer" && offer.setter && offer.originalSlot ? (
+            <>
+              <h1>One more thing, {first}</h1>
+              <p>{END_MESSAGES.offer(offer.setter, fmtFull(offer.originalSlot))}</p>
+              <h2>Alinka&apos;s availability</h2>
+              <SlotPicker slots={offer.slots} value={offerSlot} onChange={setOfferSlot} />
+              <div className="row">
+                <button className="primary" disabled={!offerSlot || busy} onClick={() => book(answers, notes.q2 ?? "", { choice: "alinka", slot: offerSlot })}>
+                  {busy ? "Booking…" : offerSlot ? `Book with Alinka · ${fmtFull(offerSlot)}` : "Book with Alinka"}
+                </button>
+                <button disabled={busy} onClick={() => book(answers, notes.q2 ?? "", { choice: "keep", slot: offer.originalSlot })}>
+                  Keep my time with {offer.setter}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>Pick another time</h1>
+              <p>{offer.message}</p>
+              <SlotPicker slots={offer.slots} value={offerSlot} onChange={setOfferSlot} />
+              <div className="row">
+                <button className="primary" disabled={!offerSlot || busy} onClick={() => book(answers, notes.q2 ?? "", { slot: offerSlot })}>
+                  {busy ? "Booking…" : "Book this time"}
+                </button>
+              </div>
+            </>
+          )}
         </>
       )}
 
