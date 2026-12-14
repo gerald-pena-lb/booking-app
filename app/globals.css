@@ -59,3 +59,14 @@ details { margin-top:16px; } summary { cursor:pointer; color:var(--muted); font-
 @keyframes orb-spin { from { filter:hue-rotate(0deg) brightness(1); } 50% { filter:hue-rotate(-8deg) brightness(1.12); } to { filter:hue-rotate(0deg) brightness(1); } }
 .orb-label { text-align:center; font-size:13px; margin:6px 0 0; min-height:20px; }
 @media (prefers-reduced-motion: reduce) { .orb-wrap.thinking .orb { animation:none; box-shadow:0 0 22px 8px rgba(230,200,120,.6); } }
+/* Phones: tighter card, bigger tap targets, full-width main action, Next stays reachable. */
+@media (max-width:480px) {
+  main { padding:16px 12px; }
+  .card { padding:20px 16px; }
+  h1 { font-size:26px; }
+  .brandbar-inner { padding:14px 16px; } .brandbar img { height:38px; }
+  .row button.primary { flex:1 1 100%; }
+  .slots { grid-template-columns:repeat(2,1fr); }
+  .slot { min-height:44px; }
+  .msg { max-width:92%; }
+}
