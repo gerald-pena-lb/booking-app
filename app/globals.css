@@ -45,3 +45,17 @@ details { margin-top:16px; } summary { cursor:pointer; color:var(--muted); font-
 .msg.typing { color:var(--muted); font-style:italic; }
 .composer { display:flex; gap:8px; } .composer input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); font:inherit; }
 @media (max-width:480px) { .brandbar .tag { display:none; } }
+/* Thinking orb: glows and pulses while the assistant is thinking, rests when it's the prospect's turn. */
+.orb-wrap { display:flex; justify-content:center; margin:18px 0 4px; }
+.orb { width:56px; height:56px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff6d6 0%, #f1dc9a 22%, #c7ae6a 55%, #8a6d2c 100%);
+  box-shadow:0 0 10px 2px rgba(199,174,106,.35), inset -4px -6px 12px rgba(90,65,20,.35);
+  transition:box-shadow .4s ease, transform .4s ease; }
+.orb-wrap.thinking .orb { animation:orb-pulse 1.4s ease-in-out infinite, orb-spin 3s linear infinite; }
+@keyframes orb-pulse {
+  0%,100% { transform:scale(1); box-shadow:0 0 14px 4px rgba(199,174,106,.45), 0 0 34px 10px rgba(199,174,106,.20), inset -4px -6px 12px rgba(90,65,20,.35); }
+  50% { transform:scale(1.08); box-shadow:0 0 22px 8px rgba(230,200,120,.70), 0 0 60px 22px rgba(199,174,106,.35), inset -4px -6px 12px rgba(90,65,20,.25); }
+}
+@keyframes orb-spin { from { filter:hue-rotate(0deg) brightness(1); } 50% { filter:hue-rotate(-8deg) brightness(1.12); } to { filter:hue-rotate(0deg) brightness(1); } }
+.orb-label { text-align:center; font-size:13px; margin:6px 0 0; min-height:20px; }
+@media (prefers-reduced-motion: reduce) { .orb-wrap.thinking .orb { animation:none; box-shadow:0 0 22px 8px rgba(230,200,120,.6); } }

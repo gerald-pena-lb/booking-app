@@ -2,7 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizePhone, parseEmail, parseName, parsePhone } from "@/lib/names";
-import { CHOICE_QUESTIONS, END_MESSAGES } from "@/lib/questions";
+import { END_MESSAGES } from "@/lib/questions";
 
 type Result = { kind: "booked" | "nurture"; host?: string; hostEmail?: string; cancelUrl?: string; rescheduleUrl?: string; message: string; output: string; log: string[] };
 /** Shown instead of booking: either the Alinka offer, or "that time isn't open, pick another". */
@@ -183,9 +183,8 @@ export default function BookingFlow() {
   return (
     <div className="card">
       <div className="steps">
-        <span>{step === "calendar" ? <b>1 Pick a time</b> : "1 Pick a time"}</span>›
-        <span>{step === "chat" ? <b>2 Quick chat</b> : "2 Quick chat"}</span>›
-        <span>{step === "done" ? <b>3 Confirmed</b> : "3 Confirmed"}</span>
+        <span>{step !== "done" ? <b>1 Pick a time</b> : "1 Pick a time"}</span>›
+        <span>{step === "done" ? <b>2 Confirmed</b> : "2 Confirmed"}</span>
       </div>
 
       {step === "calendar" && (
@@ -202,13 +201,13 @@ export default function BookingFlow() {
 
       {step === "chat" && slot && (
         <>
-          <h1>Quick chat</h1>
           <p className="muted">A few questions so we put you with the right person. {fmtFull(slot)}</p>
+          <div className={`orb-wrap${thinking || busy ? " thinking" : ""}`} aria-hidden="true"><div className="orb" /></div>
+          <p className="orb-label muted" aria-live="polite">{busy ? "Booking your call…" : thinking ? "Thinking…" : chatDone ? "" : "Your turn"}</p>
           <div className="chat" aria-live="polite">
             {chat.map((m, i) => (
               <div key={i} className={`msg ${m.role}`}>{m.content}</div>
             ))}
-            {(thinking || busy) && <div className="msg assistant typing">{busy ? "Booking your call…" : "Typing…"}</div>}
             <div ref={endRef} />
           </div>
           {chatError && (
@@ -225,13 +224,6 @@ export default function BookingFlow() {
             <button disabled={busy} onClick={() => setStep("calendar")}>Back</button>
             <button className="link" disabled={busy || thinking} onClick={() => book()}>Skip the chat and just book</button>
           </div>
-          <details>
-            <summary>Presenter view (internal: hide when showing a prospect)</summary>
-            <pre className="log">{CHOICE_QUESTIONS.map((q) => {
-              const o = q.options.find((x) => x.id === answers[q.id]);
-              return `${q.id.toUpperCase()}: ${o ? `${o.id}) ${o.label}` : "-"}${notes[q.id] ? `\n    "${notes[q.id]}"` : ""}`;
-            }).join("\n")}</pre>
-          </details>
         </>
       )}
 
@@ -275,12 +267,7 @@ export default function BookingFlow() {
           {result.kind === "booked" && result.rescheduleUrl && (
             <p className="muted">A calendar invite is on its way to {email}. Need to change it? <a href={result.rescheduleUrl}>Reschedule</a> or <a href={result.cancelUrl}>cancel</a>.</p>
           )}
-          <details>
-            <summary>Presenter view (internal: hide when showing a prospect)</summary>
-            <pre className="log">{result.output}</pre>
-            <pre className="log">{result.log.join("\n")}</pre>
-          </details>
-          <div className="row"><a href="/sandbox">View sandbox calendars</a></div>
+          {mode === "sandbox" && <div className="row"><a href="/sandbox">View sandbox calendars</a></div>}
         </>
       )}
     </div>
