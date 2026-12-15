@@ -104,3 +104,9 @@ Only prospects who come through the Calendly routing form (they arrive with a `s
 - 🚪 **Left without booking**: sent from the browser (`pagehide` beacon) if they close the page first, with the time they picked and the answers so far.
 
 `/api/track` checks each submission with Calendly before alerting (contact details come from Calendly, not the browser), sends each alert once per prospect, and is rate limited. The "left" alert is reliable on desktop; a phone browser killed in the background can skip it. A database plus a scheduled check would make it certain.
+
+### Chatting with Booker T (`lib/booker.ts`, `app/api/telegram`)
+Message the bot on Telegram: "who filled the form today?", "who didn't book this week?", "what's booked with Alinka tomorrow?". It answers from Calendly (routing form submissions and scheduled events) with Claude Sonnet 5.5, read only, and only replies to the chat ids in `TELEGRAM_CHAT_ID`.
+- Connect it once by opening `/api/telegram/setup` (registers the webhook with a secret derived from the bot token, and checks Calendly access).
+- Optional env: `CALENDLY_ORGANIZATION`, `CALENDLY_ROUTING_FORM` (URIs) or `CALENDLY_ROUTING_FORM_NAME` (default "Setter"). Without them it looks them up.
+- `/reset` clears the conversation.
