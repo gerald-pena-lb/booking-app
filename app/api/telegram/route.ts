@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { askBooker, calendlyGet, type BookerTurn } from "@/lib/booker";
 import { calendlyConfigFromEnv } from "@/lib/calendly";
-import { allowedChats, tg, webhookSecret } from "@/lib/telegram-bot";
+import { allowedChats, botUsername, isForMe, tg, webhookSecret } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -20,8 +20,10 @@ export async function POST(req: Request) {
   seen.add(update.update_id);
   if (seen.size > 1000) seen.clear();
   const chat = String(msg.chat?.id ?? "");
-  // In groups, commands come as "/start@BotName" and questions as "@BotName who booked?".
-  const text = String(msg.text).replace(/^(\/\w+)@\w+/, "$1").replace(/@\w+bot\b/gi, "").trim().slice(0, 2000);
+  const me = await botUsername(token);
+  if (!isForMe(msg, me)) return NextResponse.json({ ok: true }); // a message for another bot, or group chatter
+  // Strip our own @username; leave other mentions in place.
+  const text = String(msg.text).replace(new RegExp(`@${me}\\b`, "gi"), "").replace(/^(\/\w+)@\w+/, "$1").trim().slice(0, 2000);
   const replyTo = msg.chat?.type === "private" ? {} : { reply_parameters: { message_id: msg.message_id } };
   if (text === "/chatid") {
     // Not a secret: lets Gerald find a group's id so he can add it to TELEGRAM_CHAT_ID.

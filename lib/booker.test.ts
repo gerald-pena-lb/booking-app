@@ -34,3 +34,16 @@ test("bookings: only the routing event types, with invitee", async () => {
   const out = await bookings(get, ctx, "2030-01-11", "2030-01-11", "America/New_York", ["https://api.calendly.com/event_types/AL", "RR"]);
   assert.deepEqual(out, [{ when: "Fri, Jan 11, 11:00 AM", event: "Author Interview with Alinka", host: "Alinka", invitee: "Ada <ada@x.com>" }]);
 });
+
+test("isForMe: in groups, only messages for this bot", async () => {
+  const { isForMe } = await import("./telegram-bot.ts");
+  const g = (text: string, reply?: string) => ({ text, chat: { type: "supergroup" }, reply_to_message: reply ? { from: { username: reply } } : undefined });
+  assert.equal(isForMe(g("@foxxy_lb_bot report for today"), "bookert_bot"), false);
+  assert.equal(isForMe(g("@BookerT_bot report for today"), "bookert_bot"), true);
+  assert.equal(isForMe(g("and this week?", "BookerT_bot"), "bookert_bot"), true);
+  assert.equal(isForMe(g("and this week?", "foxxy_lb_bot"), "bookert_bot"), false);
+  assert.equal(isForMe(g("/chatid"), "bookert_bot"), true);
+  assert.equal(isForMe(g("/chatid@foxxy_lb_bot"), "bookert_bot"), false);
+  assert.equal(isForMe(g("hello team"), "bookert_bot"), false);
+  assert.equal(isForMe({ text: "hi", chat: { type: "private" } }, "bookert_bot"), true);
+});
