@@ -47,6 +47,6 @@ export async function POST(req: Request) {
     console.error("[booker] failed:", (e as Error).message);
     reply = `Sorry, I hit a problem: ${(e as Error).message}`;
   }
-  for (let i = 0; i < reply.length; i += 4000) await tg(token, "sendMessage", { chat_id: chat, text: reply.slice(i, i + 4000), disable_web_page_preview: true });
+  for (let i = 0; i < reply.length; i += 4000) await tg(token, "sendMessage", { chat_id: chat, text: reply.slice(i, i + 4000), disable_web_page_preview: true, ...replyTo });
   return NextResponse.json({ ok: true });
 }
