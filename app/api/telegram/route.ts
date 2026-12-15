@@ -20,9 +20,15 @@ export async function POST(req: Request) {
   seen.add(update.update_id);
   if (seen.size > 1000) seen.clear();
   const chat = String(msg.chat?.id ?? "");
+  // In groups, commands come as "/start@BotName" and questions as "@BotName who booked?".
+  const text = String(msg.text).replace(/^(\/\w+)@\w+/, "$1").replace(/@\w+bot\b/gi, "").trim().slice(0, 2000);
+  const replyTo = msg.chat?.type === "private" ? {} : { reply_parameters: { message_id: msg.message_id } };
+  if (text === "/chatid") {
+    // Not a secret: lets Gerald find a group's id so he can add it to TELEGRAM_CHAT_ID.
+    await tg(token, "sendMessage", { chat_id: chat, text: `This chat's id is ${chat}`, ...replyTo });
+    return NextResponse.json({ ok: true });
+  }
   if (!allowedChats().includes(chat)) return NextResponse.json({ ok: true }); // ignore strangers
-
-  const text = String(msg.text).slice(0, 2000);
   if (text === "/start") {
     await tg(token, "sendMessage", { chat_id: chat, text: "Booker T here. Ask me things like:\n• Who filled the form today?\n• Who didn't book this week?\n• Did Jane book?\n• What's booked with Alinka tomorrow?" });
     return NextResponse.json({ ok: true });
