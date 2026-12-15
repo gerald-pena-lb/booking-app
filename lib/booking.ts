@@ -27,8 +27,8 @@ export type BookInput = {
 };
 
 export type BookOutcome =
-  | { kind: "nurture"; message: string; output: string; log: string[] }
-  | { kind: "booked"; host: string; hostEmail: string; cancelUrl?: string; rescheduleUrl?: string; message: string; output: string; log: string[] }
+  | { kind: "nurture"; message: string; output: string; log: string[]; decision: Decision }
+  | { kind: "booked"; host: string; hostEmail: string; cancelUrl?: string; rescheduleUrl?: string; message: string; output: string; log: string[]; pool: Pool; start: string; decision: Decision }
   | { kind: "offer"; setter: string | null; originalSlot: string; alinkaSlots: string[]; log: string[] }
   | { kind: "reschedule"; pool: Pool; slots: string[]; message: string; log: string[] }
   | { kind: "error"; status: number; error: string; log: string[] };
@@ -47,7 +47,7 @@ export async function handleBooking(sch: Scheduler, input: BookInput, now = Date
   const log: string[] = [`Route: ${d.route.toUpperCase()}`, `Why: ${d.reason}`];
 
   if (d.route === "nurture") {
-    return { kind: "nurture", message: endMessage(d), output: outputBlock(name, input.answers, d), log };
+    return { kind: "nurture", message: endMessage(d), output: outputBlock(name, input.answers, d), log, decision: d };
   }
   if (!input.slot || Number.isNaN(Date.parse(input.slot))) return { kind: "error", status: 400, error: "slot is required", log };
   const startIso = toIso(input.slot);
@@ -72,7 +72,7 @@ export async function handleBooking(sch: Scheduler, input: BookInput, now = Date
       const b = await sch.book(pool, startIso, who, { title: `${SERVICES[d.primary]}: ${name}`, notes, score: d.score });
       log.push(`Assigned to ${b.host}`);
       const output = pool === "setter" ? outputBlock(name, input.answers, final, b.host) : notes;
-      return { kind: "booked", host: b.host, hostEmail: b.hostEmail, cancelUrl: b.cancelUrl, rescheduleUrl: b.rescheduleUrl, message: endMessage(final), output, log };
+      return { kind: "booked", host: b.host, hostEmail: b.hostEmail, cancelUrl: b.cancelUrl, rescheduleUrl: b.rescheduleUrl, message: endMessage(final), output, log, pool, start: startIso, decision: final };
     } catch (err) {
       if (err instanceof SlotUnavailableError) return reschedule(pool, "That time was just taken. Here are the times that are open.");
       throw err;

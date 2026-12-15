@@ -5,6 +5,7 @@ import { leads } from "@/lib/leads";
 import { normalizePhone } from "@/lib/names";
 import { clean } from "@/lib/routing";
 import { getScheduler } from "@/lib/scheduler-env";
+import { formatAlert, sendTelegram, telegramEnabled } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     if (sch.mode === "calendly" && !phone) {
       return NextResponse.json({ error: "A phone number with country code is required to book." }, { status: 400 });
     }
-    const out = await handleBooking(sch, {
+    const input = {
       firstName,
       lastName,
       email,
@@ -40,10 +41,21 @@ export async function POST(req: Request) {
       detail: String(body?.detail ?? "").trim().slice(0, 500),
       slot: typeof body?.slot === "string" ? body.slot : undefined,
       choice: body?.choice === "alinka" || body?.choice === "keep" ? body.choice : undefined,
-    });
+    } as const;
+    const out = await handleBooking(sch, input);
     if (out.kind === "error") return NextResponse.json({ error: out.error, log: out.log }, { status: out.status });
     if (out.kind === "nurture") leads().push({ name: `${firstName} ${lastName}`.trim(), at: Date.now(), output: out.output });
-    return NextResponse.json(out);
+    if ((out.kind === "booked" || out.kind === "nurture") && telegramEnabled()) {
+      // Awaited so the serverless function doesn't stop before it's sent; sendTelegram never throws and times out after 4s.
+      await sendTelegram(formatAlert({
+        kind: out.kind, name: `${firstName} ${lastName}`.trim(), email, phone, timezone: input.timezone,
+        answers: input.answers, detail: input.detail, decision: out.decision,
+        ...(out.kind === "booked" ? { pool: out.pool, start: out.start, host: out.host, rescheduleUrl: out.rescheduleUrl, cancelUrl: out.cancelUrl } : {}),
+      }, process.env.NOTIFY_TIMEZONE || "America/New_York"));
+    }
+    // Internal routing details stay on the server.
+    const { decision: _d, ...publicOut } = out as typeof out & { decision?: unknown };
+    return NextResponse.json(publicOut);
   } catch (err) {
     return schedulerFailure(err);
   }

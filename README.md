@@ -85,3 +85,14 @@ Deploy: import the repo in Vercel (`vercel.json` is included) and add `ANTHROPIC
 - **Google Calendar**: implement `CalendarProvider` (`lib/calendar.ts`) with `freebusy.query` + `events.insert`; swap the `calendar` export.
 - **Supabase**: sandbox state (events, round-robin counts) is in server memory (`globalThis`), so it resets on restart and isn't shared across Vercel serverless instances. Move it to a table.
 - Hosts, hours and time zone live in `lib/config.ts`.
+
+## Telegram booking alerts (`lib/telegram.ts`)
+Every booking made through the app, and every nurture lead, sends a Telegram message: name, email, phone, time (in `NOTIFY_TIMEZONE` and the prospect's own zone), host, route and reason, score, service, the six answers, the prospect's key quote, red flags, and the reschedule/cancel links. A strong fit who kept a setter time is flagged for hand-off to Alinka.
+
+| Variable | Value |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | the bot's token from BotFather (secret) |
+| `TELEGRAM_CHAT_ID` | your chat id; several ids comma separated |
+| `NOTIFY_TIMEZONE` | optional, default `America/New_York` |
+
+Off unless both of the first two are set. A failed or slow send (4 s timeout) is logged and never blocks the booking. Bookings made directly on Calendly's own pages don't go through the app, so they don't alert yet (step 2: Calendly webhook).
