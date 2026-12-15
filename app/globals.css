@@ -70,3 +70,4 @@ details { margin-top:16px; } summary { cursor:pointer; color:var(--muted); font-
   .slot { min-height:44px; }
   .msg { max-width:92%; }
 }
+.chat { overflow-anchor:none; } body { overflow-anchor:none; }

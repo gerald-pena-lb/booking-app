@@ -134,7 +134,11 @@ export default function BookingFlow() {
   useEffect(() => {
     if (step === "chat" && chat.length === 0 && !thinking && !chatError) talk([]);
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [chat, thinking]);
+  // Scroll only the chat box, never the page, so the page doesn't jump while someone is typing or pasting.
+  useEffect(() => {
+    const box = endRef.current?.parentElement;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+  }, [chat, thinking]);
 
   function send() {
     const text = input.trim();
@@ -153,7 +157,7 @@ export default function BookingFlow() {
     });
     const data = await res.json();
     setBusy(false);
-    if (!res.ok) { setError(data.error ?? "Something went wrong"); setStep("calendar"); setSlot(null); loadSlots(); return; }
+    if (!res.ok) { setError(data.message ?? (data.error && data.error.length > 12 ? data.error : "Something went wrong. Please pick a time again.")); setStep("calendar"); setSlot(null); loadSlots(); return; }
     if (data.kind === "offer") {
       setOffer({ mode: "offer", slots: data.alinkaSlots, setter: data.setter, originalSlot: data.originalSlot });
       setOfferSlot(null); setStep("offer"); return;
