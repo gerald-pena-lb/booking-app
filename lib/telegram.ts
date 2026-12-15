@@ -24,51 +24,70 @@ export type AlertInput = {
   cancelUrl?: string;
 };
 
-const BOT = "🤖 <b>Booker T</b>";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function when(iso: string, tz: string) {
-  try {
-    return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
-  } catch {
-    return new Date(iso).toUTCString();
+const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+const SIGN_OFF = "Can you dig it, sucka?!";
+
+function day(iso: string, tz: string) {
+  try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", month: "short", day: "numeric" }).format(new Date(iso)); } catch { return iso; }
+}
+function clock(iso: string, tz: string) {
+  try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso)); } catch { return iso; }
+}
+const short = (s: string) => (s.length > 60 ? s.slice(0, 57) + "…" : s);
+
+function answerLines(answers: Record<string, string> | undefined): string[] {
+  const out: string[] = [];
+  for (const q of CHOICE_QUESTIONS) {
+    const o = q.options.find((x) => x.id === answers?.[q.id]);
+    if (o) out.push(`  ${esc(short(q.prompt))} <i>${esc(o.label)}</i>`);
   }
+  return out;
 }
 
-/** The Telegram message (HTML) for one booking or nurture lead. */
-export function formatAlert(a: AlertInput, yourTz = "America/New_York"): string {
+/**
+ * The Telegram message (HTML) for one booking or nurture lead.
+ * Booker T voice: a 1 to 2 sentence hype intro, a clean fact block in the middle, a one-line sign-off.
+ */
+export function formatAlert(a: AlertInput, yourTz = "America/New_York", now = Date.now()): string {
   const d = a.decision;
   const lines: string[] = [];
-  lines.push(BOT);
-  if (a.kind === "booked") {
-    const who = a.pool === "alinka" ? "Alinka" : `Setter (${a.host ?? "round robin"})`;
-    lines.push(`✅ <b>Booked: ${esc(who)}</b>`);
-  } else {
-    lines.push(`❌ <b>Not booked: nurture lead</b>`);
-  }
-  lines.push(`<b>${esc(a.name)}</b>`);
-  lines.push([a.email, a.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "no contact details");
+  const keptSetter = /kept the setter time/.test(d.reason);
   if (a.kind === "booked" && a.start) {
-    lines.push("");
-    lines.push(`🕑 ${esc(when(a.start, yourTz))}`);
-    if (a.timezone && a.timezone !== yourTz) lines.push(`   Prospect's time: ${esc(when(a.start, a.timezone))}`);
-    if (a.host) lines.push(`👤 Host: ${esc(a.host)}`);
+    const lastMinute = Date.parse(a.start) - now < 24 * 3_600_000;
+    const intro = lastMinute
+      ? "<b>Tell me you didn't just say that!</b> Last-minute booking, boss, this one's comin' in hot!"
+      : a.pool === "alinka"
+        ? "<b>SHUCKY DUCKY QUACK QUACK!</b> Look at that right there, boss, Alinka just got herself a main-event booking!"
+        : pick([
+          `<b>Ohhh yeah!</b> We makin' moves, champ! Another one locked in with ${esc(a.host ?? "the team")}!`,
+          `<b>Let me tell you somethin'!</b> ${esc(a.host ?? "The team")} just got a new one in the ring, boss!`,
+        ]);
+    lines.push(intro, "");
+    lines.push(`• <b>Client:</b> ${esc(a.name)}`);
+    lines.push(`• <b>Date:</b> ${esc(day(a.start, yourTz))}`);
+    lines.push(`• <b>Time:</b> ${esc(clock(a.start, yourTz))}${a.timezone && a.timezone !== yourTz ? ` (their time ${esc(clock(a.start, a.timezone))})` : ""}`);
+    lines.push(`• <b>With:</b> ${esc(a.host ?? (a.pool === "alinka" ? "Alinka" : "a setter"))}${a.pool === "alinka" ? " (Author Interview)" : " (Book Consult Discovery)"}`);
+    lines.push(`• <b>Contact:</b> ${[a.email, a.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "none given"}`);
+    lines.push(`• <b>Status:</b> Confirmed`);
+    if (keptSetter) lines.push("• ⚠️ <b>Qualified for Alinka</b> but kept the setter time. Hand them on after the setter call.");
+  } else {
+    lines.push("<b>Tell me you didn't just say that!</b> This one tapped out before a call, boss. Parked on the nurture list.", "");
+    lines.push(`• <b>Client:</b> ${esc(a.name)}`);
+    lines.push(`• <b>Contact:</b> ${[a.email, a.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "none given"}`);
+    lines.push(`• <b>Status:</b> Not booked (nurture)`);
   }
   lines.push("");
-  lines.push(`<b>Route:</b> ${d.route === "alinka" ? "Alinka" : d.route === "setter" ? "Setter" : "Nurture"} · score ${d.score}/12`);
-  lines.push(`<b>Why:</b> ${esc(d.reason)}`);
-  if (/kept the setter time/.test(d.reason)) lines.push("⚠️ Qualified for Alinka but kept the setter time. Hand on to Alinka after the setter call.");
+  lines.push(`<b>Scouting report:</b> score ${d.score}/12, ${d.route === "alinka" ? "Alinka" : d.route === "setter" ? "setter" : "nurture"} route. ${esc(d.reason)}`);
   lines.push(`<b>Service:</b> ${esc(SERVICES[d.primary])}${d.secondary ? ` + ${esc(SERVICES[d.secondary])}` : ""}`);
-  lines.push("");
-  lines.push("<b>Answers</b>");
-  for (const q of CHOICE_QUESTIONS) {
-    const o = q.options.find((x) => x.id === a.answers[q.id]);
-    lines.push(`• ${esc(q.prompt.length > 60 ? q.prompt.slice(0, 57) + "…" : q.prompt)}\n   ${o ? esc(o.label) : "not answered"}`);
-  }
-  if (d.keyQuote) lines.push(`\n💬 "${esc(d.keyQuote)}"`);
+  lines.push(...answerLines(a.answers));
+  if (d.keyQuote) lines.push(`💬 "${esc(d.keyQuote)}"`);
   if (d.redFlags.length) lines.push(`🚩 ${esc(d.redFlags.join(", "))}`);
   const links = [a.rescheduleUrl && `<a href="${esc(a.rescheduleUrl)}">Reschedule</a>`, a.cancelUrl && `<a href="${esc(a.cancelUrl)}">Cancel</a>`].filter(Boolean);
-  if (links.length) lines.push(`\n${links.join(" · ")}`);
+  if (links.length) lines.push(links.join(" · "));
+  lines.push("");
+  lines.push(a.kind === "booked" ? `The schedule's lookin' championship ready! ${SIGN_OFF}` : `We'll get the next one, champ. ${SIGN_OFF}`);
   return lines.join("\n").slice(0, 4000); // Telegram's limit is 4096
 }
 
@@ -83,25 +102,32 @@ export type ProgressInput = {
   answers?: Record<string, string>;
 };
 
-/** "Someone started" and "someone left without booking" alerts. */
+/** "Someone started" and "someone left without booking" alerts, in Booker T's voice. */
 export function formatProgress(p: ProgressInput, yourTz = "America/New_York"): string {
-  const lines = [BOT];
-  lines.push(p.event === "started" ? "👀 <b>New prospect from the routing form</b>" : "🚪 <b>Left without booking</b>");
-  lines.push(`<b>${esc(p.name || "Unknown name")}</b>`);
-  lines.push([p.email, p.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "no contact details");
+  const contact = [p.email, p.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "none given";
   if (p.event === "started") {
-    lines.push("", "Now picking a time. I'll tell you if they book or not.");
-    return lines.join("\n");
+    return [
+      pick(["<b>Ohhh yeah!</b> Somebody's steppin' into the ring, boss!", "<b>Look at that right there!</b> Fresh contender just filled the form, champ!"]),
+      "",
+      `• <b>Client:</b> ${esc(p.name || "Unknown")}`,
+      `• <b>Contact:</b> ${contact}`,
+      `• <b>Status:</b> Picking a time now`,
+      "",
+      `I'll holler the second they book or bounce. ${SIGN_OFF}`,
+    ].join("\n");
   }
-  lines.push("");
-  lines.push(p.slot && !Number.isNaN(Date.parse(p.slot)) ? `Picked: ${esc(when(p.slot, yourTz))} (not booked)` : "Hadn't picked a time yet.");
-  const answered = CHOICE_QUESTIONS.filter((q) => q.options.some((o) => o.id === p.answers?.[q.id]));
-  lines.push(`Answered ${answered.length} of ${CHOICE_QUESTIONS.length} questions${answered.length ? ":" : "."}`);
-  for (const q of answered) {
-    const o = q.options.find((x) => x.id === p.answers![q.id])!;
-    lines.push(`• ${esc(q.prompt.length > 60 ? q.prompt.slice(0, 57) + "…" : q.prompt)}\n   ${esc(o.label)}`);
-  }
-  lines.push("", "Worth a follow-up.");
+  const answered = answerLines(p.answers);
+  const lines = [
+    "<b>Tell me you didn't just say that!</b> They walked out before the bell, boss.",
+    "",
+    `• <b>Client:</b> ${esc(p.name || "Unknown")}`,
+    `• <b>Contact:</b> ${contact}`,
+    `• <b>Picked:</b> ${p.slot && !Number.isNaN(Date.parse(p.slot)) ? `${esc(day(p.slot, yourTz))}, ${esc(clock(p.slot, yourTz))}` : "No time yet"}`,
+    `• <b>Answered:</b> ${answered.length} of ${CHOICE_QUESTIONS.length} questions`,
+    `• <b>Status:</b> Not booked`,
+  ];
+  if (answered.length) lines.push("", ...answered);
+  lines.push("", `Worth a follow-up, player. ${SIGN_OFF}`);
   return lines.join("\n").slice(0, 4000);
 }
 

@@ -6,24 +6,30 @@ import type { Decision } from "./routing.ts";
 const d: Decision = { route: "alinka", complete: true, score: 10, primary: "book", secondary: null, reason: "Score 10, founder, budget fits", redFlags: [], keyQuote: "I want 50 <talks> a year" } as Decision;
 const base = { kind: "booked" as const, name: "Ada Lovelace", email: "ada@example.com", phone: "+15551234567", timezone: "Asia/Dubai", answers: { q1: "a" }, decision: d, pool: "alinka" as const, start: "2030-01-07T15:00:00.000Z", host: "Alinka Rutkowska", rescheduleUrl: "https://calendly.com/r/x", cancelUrl: "https://calendly.com/c/x" };
 
-test("formatAlert: booking details, both time zones, escaped text, links", () => {
-  const t = formatAlert(base, "America/New_York");
-  assert.match(t, /Booked: Alinka/);
-  assert.match(t, /Ada Lovelace/);
-  assert.match(t, /ada@example\.com · \+15551234567/);
-  assert.match(t, /Mon, Jan 7, 10:00 AM EST/);
-  assert.match(t, /Prospect's time: Mon, Jan 7, 7:00 PM GMT\+4/);
+test("formatAlert: hype intro, clean fact block, sign-off", () => {
+  const t = formatAlert(base, "America/New_York", Date.parse("2030-01-01T00:00:00Z"));
+  assert.match(t, /^<b>SHUCKY DUCKY QUACK QUACK!<\/b>/);
+  assert.match(t, /• <b>Client:<\/b> Ada Lovelace/);
+  assert.match(t, /• <b>Date:<\/b> Monday, Jan 7/);
+  assert.match(t, /• <b>Time:<\/b> 10:00 AM EST \(their time 7:00 PM GMT\+4\)/);
+  assert.match(t, /• <b>With:<\/b> Alinka Rutkowska/);
+  assert.match(t, /• <b>Contact:<\/b> ada@example\.com · \+15551234567/);
+  assert.match(t, /• <b>Status:<\/b> Confirmed/);
   assert.match(t, /&lt;talks&gt;/);
   assert.match(t, /href="https:\/\/calendly\.com\/c\/x">Cancel/);
+  assert.match(t, /Can you dig it, sucka\?!$/);
+  assert.doesNotMatch(t, /—/);
 });
 
-test("formatAlert: flags a strong fit who kept the setter time, and nurture leads", () => {
-  const kept = formatAlert({ ...base, pool: "setter", host: "Luis", decision: { ...d, route: "setter", reason: "x; offered Alinka's calendar and kept the setter time. Send on" } });
-  assert.match(kept, /Setter \(Luis\)/);
-  assert.match(kept, /Hand on to Alinka/);
+test("formatAlert: last-minute, kept-setter flag, nurture", () => {
+  const soon = formatAlert(base, "America/New_York", Date.parse("2030-01-07T10:00:00Z"));
+  assert.match(soon, /^<b>Tell me you didn't just say that!<\/b> Last-minute/);
+  const kept = formatAlert({ ...base, pool: "setter", host: "Luis", decision: { ...d, route: "setter", reason: "x; offered Alinka's calendar and kept the setter time. Send on" } }, "America/New_York", Date.parse("2030-01-01T00:00:00Z"));
+  assert.match(kept, /Luis/);
+  assert.match(kept, /Qualified for Alinka/);
   const n = formatAlert({ ...base, kind: "nurture", pool: undefined, start: undefined, decision: { ...d, route: "nurture" } });
-  assert.match(n, /Not booked: nurture lead/);
-  assert.doesNotMatch(n, /🕑/);
+  assert.match(n, /Status:<\/b> Not booked \(nurture\)/);
+  assert.doesNotMatch(n, /Date:/);
 });
 
 test("sendTelegram: posts to every chat id, does nothing when not configured, never throws", async () => {
@@ -41,11 +47,12 @@ test("sendTelegram: posts to every chat id, does nothing when not configured, ne
 test("formatProgress: started and left-without-booking alerts", async () => {
   const { formatProgress } = await import("./telegram.ts");
   const s = formatProgress({ event: "started", name: "Ada Lovelace", email: "ada@example.com", phone: "+15551234567" });
-  assert.match(s, /Booker T/);
-  assert.match(s, /New prospect from the routing form/);
+  assert.match(s, /Client:<\/b> Ada Lovelace/);
+  assert.match(s, /Picking a time now/);
+  assert.match(s, /Can you dig it, sucka\?!$/);
   const l = formatProgress({ event: "left", name: "Ada Lovelace", email: "ada@example.com", slot: "2030-01-07T15:00:00.000Z", answers: { q1: "a", q2: "zzz" } }, "America/New_York");
-  assert.match(l, /Left without booking/);
-  assert.match(l, /Picked: Mon, Jan 7, 10:00 AM EST \(not booked\)/);
-  assert.match(l, /Answered 1 of 6 questions:/);
-  assert.match(formatProgress({ event: "left", name: "A", email: "a@b.co" }), /Hadn't picked a time yet\.\nAnswered 0 of 6 questions\./);
+  assert.match(l, /^<b>Tell me you didn't just say that!<\/b>/);
+  assert.match(l, /Picked:<\/b> Monday, Jan 7, 10:00 AM EST/);
+  assert.match(l, /Answered:<\/b> 1 of 6 questions/);
+  assert.match(formatProgress({ event: "left", name: "A", email: "a@b.co" }), /Picked:<\/b> No time yet/);
 });

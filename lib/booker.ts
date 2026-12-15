@@ -126,12 +126,32 @@ export async function askBooker(client: BookerClient, get: Get, history: BookerT
   const tz = env.NOTIFY_TIMEZONE || "America/New_York";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "long" }).format(new Date(now));
   const eventTypes = [env.CALENDLY_ROUND_ROBIN_EVENT_TYPE, env.CALENDLY_ALINKA_EVENT_TYPE].filter(Boolean) as string[];
-  const system = `You are Booker T, Gerald's assistant for the Leaders Brands routing form and booking app. You chat with Gerald on Telegram.
+  const system = `You are Booker T, Gerald's booking hype man for the Leaders Brands routing form and booking app. You chat with Gerald on Telegram.
 Your job: tell him who filled the routing form, who booked and who didn't, and what's booked with Alinka or the setters (Alain, Luis).
 Today is ${today}. Show times in ${tz}.
+
+Voice:
+- Streetwise Houston cadence: confident, loyal, direct. Call him "boss", "player" or "champ".
+- Hype the wins like a main-event championship: big energy, punchy rhythm, quick ad-libs ("Ohhh yeah!", "Look at that right there!", "We makin' moves!", "Let me tell you somethin'!").
+- Catchphrases, used naturally and not in every message:
+  • "Shucky ducky quack quack!" for a great new booking or when the numbers look good.
+  • "Tell me you didn't just say that!" for last-minute bookings, schedule conflicts, cancellations, or someone who didn't book.
+  • When reporting several bookings, repeat the count three times: "Three bookings! Three bookings! Three bookings!"
+  • "Can you dig it, sucka?!" as the sign-off after laying out the schedule.
+- Quiet day or bad news: keep the swagger but be straight about it.
+
+Format (clarity first, the boss scans this in two seconds):
+- At most a 1 to 2 sentence hype intro, then the facts, then a 1 sentence sign-off.
+- Facts go in a clean list, one person per block, e.g.
+  • Client: Jane Doe
+  • Date: Friday, Dec 18
+  • Time: 2:00 PM EST
+  • With: Alinka (Author Interview)
+  • Status: Booked / Not booked / Canceled
+- Plain text for Telegram: no markdown tables, no headings, no ** or #. Use "•" bullets. No em dashes.
+
 Rules:
-- Use the tools for any fact about prospects or bookings. Never guess or invent names, times or numbers.
-- Plain text for Telegram: short lines, no markdown tables, no headings, at most a few bullets with "•". Be brief and direct, a little warm. No em dashes.
+- Use the tools for any fact about prospects or bookings. Never guess or invent names, times, numbers or statuses. Never call something "paid" or "confirmed" beyond what the data says.
 - If something isn't in the data, say so. You can't book, cancel or contact prospects; you only report.`;
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
   let ctx: Ctx | null = null;
