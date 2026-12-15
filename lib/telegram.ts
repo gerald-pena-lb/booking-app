@@ -24,6 +24,7 @@ export type AlertInput = {
   cancelUrl?: string;
 };
 
+const BOT = "🤖 <b>Booker T</b>";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function when(iso: string, tz: string) {
@@ -38,11 +39,12 @@ function when(iso: string, tz: string) {
 export function formatAlert(a: AlertInput, yourTz = "America/New_York"): string {
   const d = a.decision;
   const lines: string[] = [];
+  lines.push(BOT);
   if (a.kind === "booked") {
     const who = a.pool === "alinka" ? "Alinka" : `Setter (${a.host ?? "round robin"})`;
-    lines.push(`📅 <b>New booking: ${esc(who)}</b>`);
+    lines.push(`✅ <b>Booked: ${esc(who)}</b>`);
   } else {
-    lines.push(`🌱 <b>New nurture lead (no call booked)</b>`);
+    lines.push(`❌ <b>Not booked: nurture lead</b>`);
   }
   lines.push(`<b>${esc(a.name)}</b>`);
   lines.push([a.email, a.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "no contact details");
@@ -68,6 +70,39 @@ export function formatAlert(a: AlertInput, yourTz = "America/New_York"): string 
   const links = [a.rescheduleUrl && `<a href="${esc(a.rescheduleUrl)}">Reschedule</a>`, a.cancelUrl && `<a href="${esc(a.cancelUrl)}">Cancel</a>`].filter(Boolean);
   if (links.length) lines.push(`\n${links.join(" · ")}`);
   return lines.join("\n").slice(0, 4000); // Telegram's limit is 4096
+}
+
+export type ProgressInput = {
+  event: "started" | "left";
+  name: string;
+  email: string;
+  phone?: string;
+  /** The time they picked, if any. */
+  slot?: string;
+  /** Option ids answered so far, by question id. */
+  answers?: Record<string, string>;
+};
+
+/** "Someone started" and "someone left without booking" alerts. */
+export function formatProgress(p: ProgressInput, yourTz = "America/New_York"): string {
+  const lines = [BOT];
+  lines.push(p.event === "started" ? "👀 <b>New prospect from the routing form</b>" : "🚪 <b>Left without booking</b>");
+  lines.push(`<b>${esc(p.name || "Unknown name")}</b>`);
+  lines.push([p.email, p.phone].filter(Boolean).map((x) => esc(x!)).join(" · ") || "no contact details");
+  if (p.event === "started") {
+    lines.push("", "Now picking a time. I'll tell you if they book or not.");
+    return lines.join("\n");
+  }
+  lines.push("");
+  lines.push(p.slot && !Number.isNaN(Date.parse(p.slot)) ? `Picked: ${esc(when(p.slot, yourTz))} (not booked)` : "Hadn't picked a time yet.");
+  const answered = CHOICE_QUESTIONS.filter((q) => q.options.some((o) => o.id === p.answers?.[q.id]));
+  lines.push(`Answered ${answered.length} of ${CHOICE_QUESTIONS.length} questions${answered.length ? ":" : "."}`);
+  for (const q of answered) {
+    const o = q.options.find((x) => x.id === p.answers![q.id])!;
+    lines.push(`• ${esc(q.prompt.length > 60 ? q.prompt.slice(0, 57) + "…" : q.prompt)}\n   ${esc(o.label)}`);
+  }
+  lines.push("", "Worth a follow-up.");
+  return lines.join("\n").slice(0, 4000);
 }
 
 /** Sends `html` to every chat in TELEGRAM_CHAT_ID. Returns how many sends succeeded. */

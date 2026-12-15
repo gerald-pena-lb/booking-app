@@ -89,6 +89,28 @@ export default function BookingFlow() {
       .catch((e: Error) => { setLoadError(e.message); setSlots([]); });
   useEffect(() => { loadSlots(); }, []);
 
+  // Booker T: tell Gerald when a routing form prospect arrives, and if they leave before booking.
+  const finishedRef = useRef(false);
+  const progressRef = useRef<{ slot: string | null; answers: Record<string, string> }>({ slot: null, answers: {} });
+  progressRef.current = { slot, answers };
+  useEffect(() => {
+    if (!submission || !prefill) return;
+    const k = `bt-started-${submission}`;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { /* private mode */ }
+    fetch("/api/track", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event: "started", submission }) }).catch(() => {});
+  }, [submission, prefill]);
+  useEffect(() => {
+    if (!submission) return;
+    const onLeave = () => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      const { slot: s, answers: a } = progressRef.current;
+      navigator.sendBeacon?.("/api/track", new Blob([JSON.stringify({ event: "left", submission, slot: s, answers: a })], { type: "application/json" }));
+    };
+    window.addEventListener("pagehide", onLeave);
+    return () => window.removeEventListener("pagehide", onLeave);
+  }, [submission]);
+
   async function talk(history: Turn[], a = answers, n = notes) {
     setThinking(true); setChatError(null);
     try {
@@ -141,10 +163,12 @@ export default function BookingFlow() {
       setOfferSlot(null); setStep("offer"); return;
     }
     if (opts.slot) setSlot(opts.slot); // the final time may differ from the first pick
+    finishedRef.current = true;
     setResult(data); setStep("done");
   }
 
   if (!prefillDone) return <div className="card">One moment…</div>;
+
 
   if (needsDetails) {
     // Missing name or email in the URL: ask for it right here instead of dead-ending.

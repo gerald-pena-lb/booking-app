@@ -96,3 +96,11 @@ Every booking made through the app, and every nurture lead, sends a Telegram mes
 | `NOTIFY_TIMEZONE` | optional, default `America/New_York` |
 
 Off unless both of the first two are set. A failed or slow send (4 s timeout) is logged and never blocks the booking. Bookings made directly on Calendly's own pages don't go through the app, so they don't alert yet (step 2: Calendly webhook).
+
+### Booker T (the Telegram bot)
+Only prospects who come through the Calendly routing form (they arrive with a `submission_uuid`) are tracked. Three alerts per prospect:
+- 👀 **New prospect from the routing form**: when they land on `/book`.
+- ✅ **Booked** (or ❌ **Not booked: nurture lead**): when the booking step finishes.
+- 🚪 **Left without booking**: sent from the browser (`pagehide` beacon) if they close the page first, with the time they picked and the answers so far.
+
+`/api/track` checks each submission with Calendly before alerting (contact details come from Calendly, not the browser), sends each alert once per prospect, and is rate limited. The "left" alert is reliable on desktop; a phone browser killed in the background can skip it. A database plus a scheduled check would make it certain.

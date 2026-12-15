@@ -8,7 +8,7 @@ const base = { kind: "booked" as const, name: "Ada Lovelace", email: "ada@exampl
 
 test("formatAlert: booking details, both time zones, escaped text, links", () => {
   const t = formatAlert(base, "America/New_York");
-  assert.match(t, /New booking: Alinka/);
+  assert.match(t, /Booked: Alinka/);
   assert.match(t, /Ada Lovelace/);
   assert.match(t, /ada@example\.com · \+15551234567/);
   assert.match(t, /Mon, Jan 7, 10:00 AM EST/);
@@ -22,7 +22,7 @@ test("formatAlert: flags a strong fit who kept the setter time, and nurture lead
   assert.match(kept, /Setter \(Luis\)/);
   assert.match(kept, /Hand on to Alinka/);
   const n = formatAlert({ ...base, kind: "nurture", pool: undefined, start: undefined, decision: { ...d, route: "nurture" } });
-  assert.match(n, /nurture lead/);
+  assert.match(n, /Not booked: nurture lead/);
   assert.doesNotMatch(n, /🕑/);
 });
 
@@ -36,4 +36,16 @@ test("sendTelegram: posts to every chat id, does nothing when not configured, ne
   assert.equal(await sendTelegram("hi", {}, f), 0);
   const boom = (async () => { throw new Error("down"); }) as unknown as typeof fetch;
   assert.equal(await sendTelegram("hi", { TELEGRAM_BOT_TOKEN: "T", TELEGRAM_CHAT_ID: "1" }, boom), 0);
+});
+
+test("formatProgress: started and left-without-booking alerts", async () => {
+  const { formatProgress } = await import("./telegram.ts");
+  const s = formatProgress({ event: "started", name: "Ada Lovelace", email: "ada@example.com", phone: "+15551234567" });
+  assert.match(s, /Booker T/);
+  assert.match(s, /New prospect from the routing form/);
+  const l = formatProgress({ event: "left", name: "Ada Lovelace", email: "ada@example.com", slot: "2030-01-07T15:00:00.000Z", answers: { q1: "a", q2: "zzz" } }, "America/New_York");
+  assert.match(l, /Left without booking/);
+  assert.match(l, /Picked: Mon, Jan 7, 10:00 AM EST \(not booked\)/);
+  assert.match(l, /Answered 1 of 6 questions:/);
+  assert.match(formatProgress({ event: "left", name: "A", email: "a@b.co" }), /Hadn't picked a time yet\.\nAnswered 0 of 6 questions\./);
 });
