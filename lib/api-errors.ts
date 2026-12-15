@@ -10,6 +10,7 @@ export function schedulerFailure(err: unknown) {
     console.error("[scheduler] setup problem:", err.message);
     return NextResponse.json({ error: "not_configured", message: "Booking isn't available right now. Please try again shortly." }, { status: 503 });
   }
-  console.error("[scheduler] failed:", err instanceof Error ? err.message : err);
+  const details = (err as { details?: unknown })?.details;
+  console.error("[scheduler] failed:", err instanceof Error ? err.message : err, details ? JSON.stringify(details).slice(0, 1500) : "");
   return NextResponse.json({ error: "failed", message: "We couldn't reach the calendar. Please try again." }, { status: 502 });
 }

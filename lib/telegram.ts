@@ -113,7 +113,7 @@ export async function sendTelegram(html: string, env: Record<string, string | un
   let ok = 0;
   await Promise.all(chats.map(async (chat_id) => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 4000);
+    const timer = setTimeout(() => ctl.abort(), 9000);
     try {
       const res = await fetchImpl(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: "POST",
